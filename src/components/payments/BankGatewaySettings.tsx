@@ -39,6 +39,7 @@ export const BankGatewaySettings: React.FC = () => {
   const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Sync when changing selected org
   const handleSelectOrg = (type: OrgType) => {
@@ -79,21 +80,26 @@ export const BankGatewaySettings: React.FC = () => {
   };
 
   // Save Config
-  const handleSave = () => {
+  const handleSave = async () => {
     if (formData.bankAccount.accountNumber !== confirmAccNumber) {
       setAccMatchError(true);
       return;
     }
     setAccMatchError(false);
+    setSaveError(null);
     setIsSaving(true);
 
-    updateOrgConfig(selectedOrg, formData);
-
-    setTimeout(() => {
-      setIsSaving(false);
+    try {
+      await updateOrgConfig(selectedOrg, formData);
+      // Secrets are write-only: clear the typed values once the server has them.
+      setFormData(prev => ({ ...prev, keySecret: '', webhookSecret: '' }));
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 3000);
-    }, 500);
+    } catch (e: any) {
+      setSaveError(e.message || 'Could not save settings.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const webhookUrl = `${window.location.origin}/api/payment-webhook`;
@@ -233,9 +239,10 @@ export const BankGatewaySettings: React.FC = () => {
             <div className="relative">
               <input
                 type={showSecret ? 'text' : 'password'}
-                value={formData.keySecret}
+                value={formData.keySecret ?? ''}
                 onChange={(e) => handleInputChange('keySecret', e.target.value)}
-                placeholder="Secret key from gateway dashboard"
+                autoComplete="off"
+                placeholder={config.hasKeySecret ? 'Saved securely on the server. Type to replace.' : 'Secret key from gateway dashboard'}
                 className="w-full text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl p-2.5 pr-9 text-navy-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
               />
               <button
@@ -257,9 +264,10 @@ export const BankGatewaySettings: React.FC = () => {
             </label>
             <input
               type="text"
-              value={formData.webhookSecret}
+              value={formData.webhookSecret ?? ''}
               onChange={(e) => handleInputChange('webhookSecret', e.target.value)}
-              placeholder="whsec_..."
+              autoComplete="off"
+              placeholder={config.hasWebhookSecret ? 'Saved securely on the server. Type to replace.' : 'whsec_...'}
               className="w-full text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-navy-900 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
             />
             <span className="text-[10px] text-slate-400 mt-1 block">
@@ -492,6 +500,11 @@ export const BankGatewaySettings: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          {saveError && (
+            <span className="text-xs text-red-600 font-semibold flex items-center gap-1 max-w-xs">
+              <AlertCircle className="w-4 h-4 shrink-0" /> {saveError}
+            </span>
+          )}
           {saveSuccess && (
             <span className="text-xs text-emerald-700 font-semibold flex items-center gap-1">
               <Check className="w-4 h-4" /> Changes Saved!

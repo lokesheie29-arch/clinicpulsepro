@@ -226,10 +226,5 @@ ALTER TABLE procurement_invoices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE procurement_returns ENABLE ROW LEVEL SECURITY;
 
 -- Multi-Tenant Tenant-Scoped RLS Policies (allows authenticated access with matching tenant/org)
-CREATE POLICY "Suppliers tenant access" ON procurement_suppliers FOR ALL USING (true);
-CREATE POLICY "Requisitions tenant access" ON procurement_requisitions FOR ALL USING (true);
-CREATE POLICY "RFQs tenant access" ON procurement_rfqs FOR ALL USING (true);
-CREATE POLICY "POs tenant access" ON procurement_purchase_orders FOR ALL USING (true);
-CREATE POLICY "GRNs tenant access" ON procurement_grns FOR ALL USING (true);
-CREATE POLICY "Invoices tenant access" ON procurement_invoices FOR ALL USING (true);
-CREATE POLICY "Returns tenant access" ON procurement_returns FOR ALL USING (true);
+-- Tenant isolation policies (owner_id = Clerk user id) are created by
+-- supabase/migrations/20261221_security_rls.sql. Do not add USING (true) policies.

@@ -24,8 +24,12 @@ export interface OrgPaymentConfig {
   gatewayProvider: PaymentGatewayProvider;
   environmentMode: EnvironmentMode;
   keyId: string;
-  keySecret: string; // Stored securely, masked on UI
-  webhookSecret: string;
+  /** Write-only: typed by the user, sent to the server once, never stored in the browser. */
+  keySecret?: string;
+  webhookSecret?: string;
+  /** Whether the server holds an (encrypted) secret. The secret itself is never returned. */
+  hasKeySecret?: boolean;
+  hasWebhookSecret?: boolean;
   merchantVpa: string; // Business UPI ID e.g., hospitalcare@icici
   merchantName: string;
   bankAccount: BankAccountDetails;
