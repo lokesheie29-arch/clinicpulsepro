@@ -1,9 +1,9 @@
-import type { VercelRequest, VercelResponse } from '../_types';
-import { requireUser, sendError, HttpError } from '../_lib/auth';
-import { isSandboxPaymentsAllowed } from '../_lib/env';
-import { verifyPaymentSignature } from '../_lib/razorpay';
-import { activateFromOrder } from '../_lib/subscriptions';
-import { supabaseAdmin } from '../_lib/supabaseAdmin';
+import type { VercelRequest, VercelResponse } from '../_types.js';
+import { requireUser, sendError, HttpError } from '../_lib/auth.js';
+import { isSandboxPaymentsAllowed } from '../_lib/env.js';
+import { verifyPaymentSignature } from '../_lib/razorpay.js';
+import { activateFromOrder } from '../_lib/subscriptions.js';
+import { supabaseAdmin } from '../_lib/supabaseAdmin.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {

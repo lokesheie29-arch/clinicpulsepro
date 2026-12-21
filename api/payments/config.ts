@@ -1,14 +1,14 @@
-import type { VercelRequest, VercelResponse } from '../_types';
-import { requireUser, sendError, HttpError } from '../_lib/auth';
-import { supabaseAdmin } from '../_lib/supabaseAdmin';
-import { encryptSecret } from '../_lib/crypto';
+import type { VercelRequest, VercelResponse } from '../_types.js';
+import { requireUser, sendError, HttpError } from '../_lib/auth.js';
+import { supabaseAdmin } from '../_lib/supabaseAdmin.js';
+import { encryptSecret } from '../_lib/crypto.js';
 import {
   INSERT_DEFAULTS,
   isOrgType,
   mergeBankAccount,
   rowToClientConfig,
   sanitizeConfigPatch
-} from '../_lib/paymentConfig';
+} from '../_lib/paymentConfig.js';
 
 /**
  * Organization payment settings.

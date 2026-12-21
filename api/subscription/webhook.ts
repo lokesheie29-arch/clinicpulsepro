@@ -1,9 +1,9 @@
-import type { VercelRequest, VercelResponse } from '../_types';
-import { verifyWebhookSignature } from '../_lib/razorpay';
-import { readRawBody } from '../_lib/rawBody';
-import { activateFromOrder } from '../_lib/subscriptions';
-import { supabaseAdmin } from '../_lib/supabaseAdmin';
-import { HttpError, sendError } from '../_lib/auth';
+import type { VercelRequest, VercelResponse } from '../_types.js';
+import { verifyWebhookSignature } from '../_lib/razorpay.js';
+import { readRawBody } from '../_lib/rawBody.js';
+import { activateFromOrder } from '../_lib/subscriptions.js';
+import { supabaseAdmin } from '../_lib/supabaseAdmin.js';
+import { HttpError, sendError } from '../_lib/auth.js';
 
 // Signature is computed over the exact raw bytes, so the body must not be pre-parsed.
 export const config = { api: { bodyParser: false } };

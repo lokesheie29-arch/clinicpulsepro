@@ -1,6 +1,6 @@
 import { verifyToken, createClerkClient } from '@clerk/backend';
-import type { VercelRequest, VercelResponse } from '../_types';
-import { getAdminEmails, requireEnv } from './env';
+import type { VercelRequest, VercelResponse } from '../_types.js';
+import { getAdminEmails, requireEnv } from './env.js';
 
 export interface AuthedUser {
   userId: string;

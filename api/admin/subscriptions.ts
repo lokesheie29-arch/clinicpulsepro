@@ -1,6 +1,6 @@
-import type { VercelRequest, VercelResponse } from '../_types';
-import { requireAdmin, sendError } from '../_lib/auth';
-import { supabaseAdmin } from '../_lib/supabaseAdmin';
+import type { VercelRequest, VercelResponse } from '../_types.js';
+import { requireAdmin, sendError } from '../_lib/auth.js';
+import { supabaseAdmin } from '../_lib/supabaseAdmin.js';
 
 /** Admin-only list of all subscriptions. */
 export default async function handler(req: VercelRequest, res: VercelResponse) {

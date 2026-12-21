@@ -1,4 +1,4 @@
-import type { VercelRequest } from '../_types';
+import type { VercelRequest } from '../_types.js';
 
 /**
  * Reads the exact bytes Razorpay signed. Handlers that use this must export

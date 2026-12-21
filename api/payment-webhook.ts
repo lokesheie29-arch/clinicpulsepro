@@ -1,8 +1,8 @@
-import type { VercelRequest, VercelResponse } from './_types';
-import { verifyWebhookSignature, feeBreakdown } from './_lib/razorpay';
-import { readRawBody } from './_lib/rawBody';
-import { supabaseAdmin } from './_lib/supabaseAdmin';
-import { HttpError, sendError } from './_lib/auth';
+import type { VercelRequest, VercelResponse } from './_types.js';
+import { verifyWebhookSignature, feeBreakdown } from './_lib/razorpay.js';
+import { readRawBody } from './_lib/rawBody.js';
+import { supabaseAdmin } from './_lib/supabaseAdmin.js';
+import { HttpError, sendError } from './_lib/auth.js';
 
 export const config = { api: { bodyParser: false } };
 

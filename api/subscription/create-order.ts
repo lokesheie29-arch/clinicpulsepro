@@ -1,8 +1,8 @@
-import type { VercelRequest, VercelResponse } from '../_types';
-import { requireUser, sendError, HttpError } from '../_lib/auth';
-import { priceFor } from '../_lib/plans';
-import { isSandboxPaymentsAllowed } from '../_lib/env';
-import { supabaseAdmin } from '../_lib/supabaseAdmin';
+import type { VercelRequest, VercelResponse } from '../_types.js';
+import { requireUser, sendError, HttpError } from '../_lib/auth.js';
+import { priceFor } from '../_lib/plans.js';
+import { isSandboxPaymentsAllowed } from '../_lib/env.js';
+import { supabaseAdmin } from '../_lib/supabaseAdmin.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {

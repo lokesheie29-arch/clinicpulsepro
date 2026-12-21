@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import crypto from 'crypto';
-import { encryptSecret, decryptSecret } from '../_lib/crypto';
-import { sanitizeConfigPatch, mergeBankAccount, rowToClientConfig, isOrgType } from '../_lib/paymentConfig';
+import { encryptSecret, decryptSecret } from '../_lib/crypto.js';
+import { sanitizeConfigPatch, mergeBankAccount, rowToClientConfig, isOrgType } from '../_lib/paymentConfig.js';
 
 describe('secret encryption', () => {
   beforeEach(() => {

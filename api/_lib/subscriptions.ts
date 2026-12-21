@@ -1,6 +1,6 @@
-import { supabaseAdmin } from './supabaseAdmin';
-import { PERIOD_DAYS } from './plans';
-import { HttpError, type AuthedUser } from './auth';
+import { supabaseAdmin } from './supabaseAdmin.js';
+import { PERIOD_DAYS } from './plans.js';
+import { HttpError, type AuthedUser } from './auth.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const TRIAL_DAYS = 30;

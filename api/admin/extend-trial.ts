@@ -1,6 +1,6 @@
-import type { VercelRequest, VercelResponse } from '../_types';
-import { requireAdmin, sendError, HttpError } from '../_lib/auth';
-import { supabaseAdmin } from '../_lib/supabaseAdmin';
+import type { VercelRequest, VercelResponse } from '../_types.js';
+import { requireAdmin, sendError, HttpError } from '../_lib/auth.js';
+import { supabaseAdmin } from '../_lib/supabaseAdmin.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_EXTENSION_DAYS = 60;
