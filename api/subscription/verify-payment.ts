@@ -1,5 +1,9 @@
 import type { VercelRequest, VercelResponse } from '../_types';
-import crypto from 'crypto';
+import { requireUser, sendError, HttpError } from '../_lib/auth';
+import { isSandboxPaymentsAllowed } from '../_lib/env';
+import { verifyPaymentSignature } from '../_lib/razorpay';
+import { activateFromOrder } from '../_lib/subscriptions';
+import { supabaseAdmin } from '../_lib/supabaseAdmin';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
@@ -7,93 +11,41 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const { 
-      orderId, 
-      paymentId, 
-      signature, 
-      planId, 
-      billingFrequency, 
-      userId, 
-      userEmail, 
-      clinicName, 
-      amount 
-    } = req.body;
+    const user = await requireUser(req);
+    const { orderId, paymentId, signature } = req.body || {};
+    if (!orderId || !paymentId) throw new HttpError(400, 'Missing paymentId or orderId.');
 
-    if (!paymentId || !orderId) {
-      return res.status(400).json({ error: 'Missing paymentId or orderId.' });
-    }
+    // The order must exist (created server-side) and belong to this user.
+    const { data: order, error } = await supabaseAdmin()
+      .from('subscription_orders')
+      .select('order_id, user_id, mode')
+      .eq('order_id', String(orderId))
+      .maybeSingle();
+    if (error) throw error;
+    if (!order || order.user_id !== user.userId) throw new HttpError(404, 'Unknown order.');
 
-    const keySecret = process.env.RAZORPAY_KEY_SECRET;
-
-    // 1. Sandbox fallback verification
-    if (!keySecret || keySecret.includes('your_secret') || orderId.startsWith('order_mock_')) {
-      const isSandboxSuccess = paymentId.startsWith('pay_mock_') || paymentId.startsWith('pay_');
-      if (isSandboxSuccess) {
-        return res.status(200).json({
-          verified: true,
-          mode: 'sandbox',
-          message: 'Payment verified in sandbox mode.',
-          paymentId,
-          orderId,
-          userId,
-          status: 'active'
-        });
+    let actor = 'razorpay_verified';
+    if (order.mode === 'sandbox') {
+      if (!isSandboxPaymentsAllowed()) throw new HttpError(400, 'Sandbox payments are disabled.');
+      actor = 'sandbox_simulation';
+    } else {
+      const keySecret = process.env.RAZORPAY_KEY_SECRET;
+      if (!keySecret) throw new HttpError(503, 'Payments are not configured.');
+      if (!signature || !verifyPaymentSignature(String(orderId), String(paymentId), String(signature), keySecret)) {
+        console.warn(`[SECURITY] Invalid payment signature for order ${orderId}`);
+        throw new HttpError(400, 'Invalid payment signature. Verification failed.');
       }
-      return res.status(400).json({ verified: false, error: 'Sandbox payment simulation failed.' });
     }
 
-    // 2. Cryptographic HMAC SHA256 Signature Verification
-    if (!signature) {
-      return res.status(400).json({ verified: false, error: 'Missing payment signature for live verification.' });
-    }
-
-    const bodyToSign = `${orderId}|${paymentId}`;
-    const expectedSignature = crypto
-      .createHmac('sha256', keySecret)
-      .update(bodyToSign)
-      .digest('hex');
-
-    if (Buffer.byteLength(expectedSignature) !== Buffer.byteLength(signature)) {
-      console.warn(`[SECURITY ALERT] Signature length mismatch for order: ${orderId}`);
-      return res.status(400).json({ verified: false, error: 'Invalid payment signature format.' });
-    }
-
-    const isAuthentic = crypto.timingSafeEqual(
-      Buffer.from(expectedSignature, 'utf-8'),
-      Buffer.from(signature, 'utf-8')
-    );
-
-    if (!isAuthentic) {
-      console.warn(`[SECURITY ALERT] Invalid payment signature for order: ${orderId}, payment: ${paymentId}`);
-      return res.status(400).json({ verified: false, error: 'Invalid payment signature. Verification failed.' });
-    }
-
-    // 3. Signature is verified!
-    const now = new Date();
-    let daysToAdd = 30;
-    if (billingFrequency === 'quarterly') daysToAdd = 90;
-    if (billingFrequency === 'annual') daysToAdd = 365;
-
-    const periodEnd = new Date(now.getTime() + daysToAdd * 24 * 60 * 60 * 1000);
-
-    return res.status(200).json({
-      verified: true,
-      mode: 'live',
-      message: 'Razorpay payment signature verified successfully.',
-      paymentId,
-      orderId,
-      planId,
-      billingFrequency,
-      userId,
-      userEmail,
-      clinicName,
-      amount,
-      status: 'active',
-      currentPeriodStart: now.toISOString(),
-      currentPeriodEnd: periodEnd.toISOString()
+    const sub = await activateFromOrder({
+      orderId: String(orderId),
+      paymentId: String(paymentId),
+      signature: signature ? String(signature) : null,
+      actor
     });
-  } catch (err: any) {
-    console.error('Payment verification error:', err);
-    return res.status(500).json({ error: 'Internal verification error', message: err.message });
+
+    return res.status(200).json({ verified: true, mode: order.mode, subscription: sub });
+  } catch (err) {
+    return sendError(res, err);
   }
 }

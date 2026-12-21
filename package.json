@@ -7,14 +7,15 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run"
   },
   "dependencies": {
+    "@clerk/backend": "^3.41.0",
     "@clerk/react": "^6.17.7",
     "@supabase/supabase-js": "^2.117.3",
     "canvas-confetti": "^1.9.3",
     "date-fns": "^3.6.0",
-    "firebase": "^10.12.2",
     "html2canvas": "^1.4.1",
     "jspdf": "^4.2.1",
     "lucide-react": "^0.395.0",
@@ -38,6 +39,7 @@
     "postcss": "^8.4.38",
     "tailwindcss": "^3.4.4",
     "typescript": "^5.2.2",
-    "vite": "^5.3.1"
+    "vite": "^5.3.1",
+    "vitest": "^2.1.9"
   }
 }

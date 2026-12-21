@@ -1,123 +1,95 @@
 import type { VercelRequest, VercelResponse } from './_types';
-import crypto from 'crypto';
-import { createClient } from '@supabase/supabase-js';
+import { verifyWebhookSignature, feeBreakdown } from './_lib/razorpay';
+import { readRawBody } from './_lib/rawBody';
+import { supabaseAdmin } from './_lib/supabaseAdmin';
+import { HttpError, sendError } from './_lib/auth';
 
-const SUPABASE_URL = process.env.VITE_SUPABASE_URL || 'https://hucxgzofsothuiqgxcfv.supabase.co';
-const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY || '';
+export const config = { api: { bodyParser: false } };
 
-const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-
+/**
+ * Razorpay webhook for patient invoice payments.
+ * Requires a webhook secret and a valid signature on every request; there is
+ * no default secret and no unsigned path.
+ */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed. Webhooks only accept POST requests.' });
   }
 
   try {
-    const rawBody = typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
-    const signature = req.headers['x-razorpay-signature'] as string || req.headers['x-webhook-signature'] as string;
+    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || process.env.PAYMENT_WEBHOOK_SECRET;
+    if (!webhookSecret) throw new Error('Webhook secret (RAZORPAY_WEBHOOK_SECRET) is not configured.');
 
-    const webhookSecret = process.env.PAYMENT_WEBHOOK_SECRET || 'whsec_clinicpulse_default';
-
-    // 1. Verify HMAC-SHA256 Signature
-    if (signature) {
-      const expectedSignature = crypto
-        .createHmac('sha256', webhookSecret)
-        .update(rawBody)
-        .digest('hex');
-
-      const isValid = crypto.timingSafeEqual(
-        Buffer.from(expectedSignature, 'utf8'),
-        Buffer.from(signature, 'utf8')
-      );
-
-      if (!isValid) {
-        console.error('[WEBHOOK ERROR] Invalid HMAC-SHA256 Signature');
-        return res.status(400).json({ error: 'Invalid webhook signature' });
-      }
+    const rawBody = await readRawBody(req);
+    const signature = (req.headers['x-razorpay-signature'] || req.headers['x-webhook-signature']) as string | undefined;
+    if (!signature || !verifyWebhookSignature(rawBody, signature, webhookSecret)) {
+      console.error('[WEBHOOK ERROR] Invalid or missing signature');
+      throw new HttpError(400, 'Invalid webhook signature');
     }
 
-    const payload = typeof req.body === 'object' ? req.body : JSON.parse(req.body);
-    const event = payload.event;
-    console.log(`[PAYMENT WEBHOOK] Received event: ${event}`);
+    const payload = JSON.parse(rawBody);
+    const event: string = payload.event;
+    const payment = payload.payload?.payment?.entity;
+    const invoiceId: string | undefined = payment?.notes?.invoice_id;
 
-    // 2. Handle payment captured / successful event
-    if (event === 'payment.captured' || event === 'order.paid') {
-      const paymentEntity = payload.payload?.payment?.entity || payload.data?.payment;
-      const orderId = paymentEntity?.order_id || payload.data?.order?.order_id;
-      const amountInRupees = (paymentEntity?.amount ? paymentEntity.amount / 100 : Number(paymentEntity?.amount_paid || 0));
-      const invoiceId = paymentEntity?.notes?.invoice_id || paymentEntity?.description?.split('-')[1];
+    // Events without an invoice reference (e.g. subscription purchases) are not ours.
+    if (payment && invoiceId) {
+      const db = supabaseAdmin();
+      // Attribute the transaction to the tenant that owns the invoice (RLS owner).
+      const { data: invoiceRow } = await db.from('invoices').select('owner_id').eq('id', invoiceId).maybeSingle();
+      const baseTxn = {
+        owner_id: invoiceRow?.owner_id ?? null,
+        order_id: payment.order_id || `order_${payment.id}`,
+        invoice_id: invoiceId,
+        patient_name: payment.notes?.patient_name || 'Customer',
+        patient_phone: payment.contact || '',
+        organization_type: payment.notes?.org_type || 'hospital',
+        organization_name: payment.notes?.org_name || 'ClinicPulse Facility',
+        bill_category: payment.notes?.category || 'opd',
+        currency: 'INR',
+        payment_method: payment.method === 'upi' ? 'upi_intent' : 'card',
+        gateway_provider: 'razorpay',
+        gateway_payment_id: payment.id,
+        signature_verified: true
+      };
 
-      if (invoiceId) {
-        // Update Invoice in Supabase
-        await supabase
-          .from('invoices')
-          .update({ payment_status: 'Paid' })
-          .eq('id', invoiceId);
+      if (event === 'payment.captured' || event === 'order.paid') {
+        const fees = feeBreakdown(payment);
+        const { error: invErr } = await db.from('invoices').update({ payment_status: 'Paid' }).eq('id', invoiceId);
+        if (invErr) throw invErr;
 
-        // Record transaction in database
-        await supabase
-          .from('payment_transactions')
-          .upsert({
-            id: `txn_${paymentEntity?.id || Date.now()}`,
-            order_id: orderId || `order_${Date.now()}`,
-            invoice_id: invoiceId,
-            patient_name: paymentEntity?.notes?.patient_name || 'Customer',
-            patient_phone: paymentEntity?.contact || '',
-            organization_type: paymentEntity?.notes?.org_type || 'hospital',
-            organization_name: paymentEntity?.notes?.org_name || 'ClinicPulse Facility',
-            bill_category: paymentEntity?.notes?.category || 'opd',
-            amount: amountInRupees,
-            currency: 'INR',
-            payment_method: paymentEntity?.method === 'upi' ? 'upi_intent' : 'card',
-            gateway_provider: 'razorpay',
-            gateway_payment_id: paymentEntity?.id || `pay_${Date.now()}`,
-            gateway_fee: Number((amountInRupees * 0.02).toFixed(2)),
-            gateway_fee_gst: Number((amountInRupees * 0.02 * 0.18).toFixed(2)),
-            net_settlement_amount: Number((amountInRupees * 0.9764).toFixed(2)),
-            status: 'success',
-            settlement_status: 'processing',
-            signature_verified: true,
-            created_at: new Date().toISOString(),
-            completed_at: new Date().toISOString()
-          });
-      }
-    }
-
-    // 3. Handle payment failed event
-    if (event === 'payment.failed') {
-      const paymentEntity = payload.payload?.payment?.entity;
-      const invoiceId = paymentEntity?.notes?.invoice_id;
-
-      if (invoiceId) {
-        await supabase
-          .from('payment_transactions')
-          .insert({
-            id: `txn_fail_${Date.now()}`,
-            order_id: paymentEntity?.order_id || 'order_failed',
-            invoice_id: invoiceId,
-            patient_name: paymentEntity?.notes?.patient_name || 'Customer',
-            organization_type: paymentEntity?.notes?.org_type || 'hospital',
-            organization_name: paymentEntity?.notes?.org_name || 'ClinicPulse Facility',
-            amount: paymentEntity?.amount ? paymentEntity.amount / 100 : 0,
-            currency: 'INR',
-            payment_method: 'upi_intent',
-            gateway_provider: 'razorpay',
-            gateway_payment_id: paymentEntity?.id || 'pay_failed',
-            gateway_fee: 0,
-            gateway_fee_gst: 0,
-            net_settlement_amount: 0,
-            status: 'failed',
-            settlement_status: 'unsettled',
-            failure_reason: paymentEntity?.error_description || 'Transaction declined by bank',
-            signature_verified: true,
-            created_at: new Date().toISOString()
-          });
+        const { error } = await db.from('payment_transactions').upsert({
+          ...baseTxn,
+          id: `txn_${payment.id}`,
+          amount: fees.amount,
+          gateway_fee: fees.gatewayFee,
+          gateway_fee_gst: fees.gatewayFeeGst,
+          net_settlement_amount: fees.netSettlement,
+          status: 'success',
+          settlement_status: 'processing',
+          created_at: new Date().toISOString(),
+          completed_at: new Date().toISOString()
+        });
+        if (error) throw error;
+      } else if (event === 'payment.failed') {
+        const { error } = await db.from('payment_transactions').upsert({
+          ...baseTxn,
+          id: `txn_fail_${payment.id}`,
+          amount: (payment.amount || 0) / 100,
+          gateway_fee: 0,
+          gateway_fee_gst: 0,
+          net_settlement_amount: 0,
+          status: 'failed',
+          settlement_status: 'unsettled',
+          failure_reason: payment.error_description || 'Transaction declined by bank',
+          created_at: new Date().toISOString()
+        });
+        if (error) throw error;
       }
     }
 
     return res.status(200).json({ status: 'ok', receivedEvent: event });
-  } catch (error: any) {
-    console.error('[WEBHOOK EXCEPTION]', error);
-    return res.status(500).json({ error: error.message || 'Webhook processing failed' });
+  } catch (err) {
+    return sendError(res, err);
   }
 }

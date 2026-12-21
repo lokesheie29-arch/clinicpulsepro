@@ -230,7 +230,7 @@ export const PaymentProvider: React.FC<{ children: React.ReactNode }> = ({ child
         organization_type: type,
         ...updated,
         updated_at: new Date().toISOString()
-      })
+      }, { onConflict: 'owner_id,organization_type' })
       .then();
   };
 

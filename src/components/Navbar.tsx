@@ -19,8 +19,7 @@ export const Navbar = ({
   onToggleLandingPage
 }: NavbarProps) => {
   const { user } = useUser();
-  const { subscription, remainingDays, hasPaidAccess, isTrialActive, isTrialExpired } = useSubscription();
-  const isAdmin = user?.primaryEmailAddress?.emailAddress === 'lokesheie29@gmail.com';
+  const { subscription, remainingDays, hasPaidAccess, isTrialActive, isTrialExpired, isAdmin } = useSubscription();
 
   const handleSubscriptionClick = () => {
     if (onSubscriptionClick) {
