@@ -1,6 +1,6 @@
-import type { VercelRequest, VercelResponse } from '../_types';
-import { requireUser, sendError } from '../_lib/auth';
-import { ensureSubscription, canAccess } from '../_lib/subscriptions';
+import type { VercelRequest, VercelResponse } from '../_types.js';
+import { requireUser, sendError } from '../_lib/auth.js';
+import { ensureSubscription, canAccess } from '../_lib/subscriptions.js';
 
 /**
  * Authoritative subscription status. Reads (or creates the trial for) the

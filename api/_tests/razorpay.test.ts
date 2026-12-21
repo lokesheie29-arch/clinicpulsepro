@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import crypto from 'crypto';
-import { verifyPaymentSignature, verifyWebhookSignature, feeBreakdown } from '../_lib/razorpay';
-import { priceFor } from '../_lib/plans';
-import { evaluateStatus, canAccess } from '../_lib/subscriptions';
+import { verifyPaymentSignature, verifyWebhookSignature, feeBreakdown } from '../_lib/razorpay.js';
+import { priceFor } from '../_lib/plans.js';
+import { evaluateStatus, canAccess } from '../_lib/subscriptions.js';
 
 const hmac = (secret: string, data: string) => crypto.createHmac('sha256', secret).update(data).digest('hex');
 

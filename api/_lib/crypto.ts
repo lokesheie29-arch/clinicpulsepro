@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { requireEnv } from './env';
+import { requireEnv } from './env.js';
 
 /**
  * AES-256-GCM encryption for stored third-party credentials (gateway keys).

@@ -8,8 +8,8 @@ vi.mock('../_lib/supabaseAdmin', () => ({
   }
 }));
 
-import paymentWebhook from '../payment-webhook';
-import subscriptionWebhook from '../subscription/webhook';
+import paymentWebhook from '../payment-webhook.js';
+import subscriptionWebhook from '../subscription/webhook.js';
 
 const SECRET = 'whsec_test';
 
