@@ -3,13 +3,15 @@ import { verifyWebhookSignature, feeBreakdown } from './_lib/razorpay.js';
 import { readRawBody } from './_lib/rawBody.js';
 import { supabaseAdmin } from './_lib/supabaseAdmin.js';
 import { HttpError, sendError } from './_lib/auth.js';
+import { webhookSecretCandidates } from './_lib/webhookSecrets.js';
 
 export const config = { api: { bodyParser: false } };
 
 /**
  * Razorpay webhook for patient invoice payments.
- * Requires a webhook secret and a valid signature on every request; there is
- * no default secret and no unsigned path.
+ * Requires a valid signature on every request, made with either the platform
+ * secret or the invoice's own facility webhook secret; there is no default
+ * secret and no unsigned path.
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
@@ -17,12 +19,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || process.env.PAYMENT_WEBHOOK_SECRET;
-    if (!webhookSecret) throw new Error('Webhook secret (RAZORPAY_WEBHOOK_SECRET) is not configured.');
+    const envSecret = process.env.RAZORPAY_WEBHOOK_SECRET || process.env.PAYMENT_WEBHOOK_SECRET;
 
     const rawBody = await readRawBody(req);
+    const secrets = await webhookSecretCandidates(rawBody, envSecret);
+    if (secrets.length === 0) throw new Error('Webhook secret (RAZORPAY_WEBHOOK_SECRET) is not configured.');
+
     const signature = (req.headers['x-razorpay-signature'] || req.headers['x-webhook-signature']) as string | undefined;
-    if (!signature || !verifyWebhookSignature(rawBody, signature, webhookSecret)) {
+    if (!signature || !secrets.some(s => verifyWebhookSignature(rawBody, signature, s))) {
       console.error('[WEBHOOK ERROR] Invalid or missing signature');
       throw new HttpError(400, 'Invalid webhook signature');
     }

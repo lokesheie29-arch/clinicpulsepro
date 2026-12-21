@@ -516,8 +516,6 @@ export const PaymentProvider: React.FC<{ children: React.ReactNode }> = ({ child
   // Test Gateway Connection
   const testGatewayConnection = async (type: OrgType): Promise<{ success: boolean; message: string }> => {
     const config = paymentConfigs[type];
-    await new Promise(resolve => setTimeout(resolve, 800)); // Simulate realistic network ping
-
     if (!config.keyId || !config.hasKeySecret) {
       return {
         success: false,
@@ -525,21 +523,22 @@ export const PaymentProvider: React.FC<{ children: React.ReactNode }> = ({ child
       };
     }
 
-    if (config.keyId.startsWith('rzp_test_') || config.keyId.startsWith('rzp_live_') || config.gatewayProvider === 'cashfree') {
-      updateOrgConfig(type, {
-        status: 'active',
-        lastTestedAt: new Date().toISOString()
-      });
-      return {
-        success: true,
-        message: `Gateway API connection verified successfully in ${config.environmentMode.toUpperCase()} mode! Webhook signature engine active.`
-      };
+    try {
+      // Real check, made on the server with the saved (encrypted) credentials.
+      const result = await authedJson<{ success: boolean; message: string; testedAt?: string }>(
+        '/api/payments/test-connection',
+        { method: 'POST', body: JSON.stringify({ organizationType: type }) }
+      );
+      if (result.success && result.testedAt) {
+        setPaymentConfigs(prev => ({
+          ...prev,
+          [type]: { ...prev[type], status: 'active', lastTestedAt: result.testedAt }
+        }));
+      }
+      return { success: result.success, message: result.message };
+    } catch (e: any) {
+      return { success: false, message: e?.message || 'Connection test failed' };
     }
-
-    return {
-      success: true,
-      message: `Connection successful for ${config.gatewayProvider.toUpperCase()} (${config.environmentMode} mode).`
-    };
   };
 
   // Reset demo payments
