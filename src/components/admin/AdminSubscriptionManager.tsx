@@ -20,12 +20,10 @@ import {
 import { useUser } from '@clerk/react';
 import { UserSubscription, SubscriptionStatus } from '../../types/subscription';
 import { 
-  getAllSubscriptionsFromCache, 
-  extendTrialByAdmin, 
-  calculateRemainingDays,
-  syncSubscriptionToSupabase
+  fetchAllSubscriptionsAdmin,
+  extendTrialOnServer,
+  calculateRemainingDays
 } from '../../lib/subscriptionService';
-import { supabase } from '../../lib/supabase';
 
 export const AdminSubscriptionManager: React.FC = () => {
   const { user } = useUser();
@@ -44,60 +42,16 @@ export const AdminSubscriptionManager: React.FC = () => {
   // Audit Log Inspector State
   const [selectedSubForAudit, setSelectedSubForAudit] = useState<UserSubscription | null>(null);
 
-  const adminEmail = user?.primaryEmailAddress?.emailAddress || 'lokesheie29@gmail.com';
+  const adminEmail = user?.primaryEmailAddress?.emailAddress || 'admin';
 
   const loadSubscriptions = async () => {
     setLoading(true);
     try {
-      // 1. Try fetching from Supabase
-      if (supabase) {
-        const { data, error } = await supabase
-          .from('subscriptions')
-          .select('*')
-          .order('created_at', { ascending: false });
-
-        if (!error && data && data.length > 0) {
-          const mapped: UserSubscription[] = data.map((d: any) => ({
-            id: d.id,
-            userId: d.user_id,
-            userEmail: d.user_email,
-            userName: d.user_name || 'Practitioner',
-            clinicName: d.clinic_name || 'ClinicPulse Center',
-            orgType: d.org_type || 'hospital',
-            status: d.status,
-            planId: d.plan_id,
-            billingFrequency: d.billing_frequency,
-            trialStartDate: d.trial_start_date,
-            trialExpiryDate: d.trial_expiry_date,
-            trialDurationDays: d.trial_duration_days || 30,
-            trialExtendedByAdmin: d.trial_extended_by_admin,
-            trialExtensionDays: d.trial_extension_days,
-            trialExtendedAt: d.trial_extended_at,
-            trialExtendedBy: d.trial_extended_by,
-            trialExtensionReason: d.trial_extension_reason,
-            currentPeriodStart: d.current_period_start,
-            currentPeriodEnd: d.current_period_end,
-            amountPaid: Number(d.amount_paid || 0),
-            currency: d.currency || 'INR',
-            paymentStatus: d.payment_status || 'pending',
-            razorpayPaymentId: d.razorpay_payment_id,
-            razorpayOrderId: d.razorpay_order_id,
-            history: d.history || [],
-            createdAt: d.created_at,
-            updatedAt: d.updated_at
-          }));
-          setSubscriptions(mapped);
-          setLoading(false);
-          return;
-        }
-      }
-
-      // 2. Fallback to LocalStorage cache
-      const cached = getAllSubscriptionsFromCache();
-      setSubscriptions(cached);
+      // Admin-only endpoint: the server rejects anyone not listed in ADMIN_EMAILS.
+      setSubscriptions(await fetchAllSubscriptionsAdmin());
     } catch (err) {
       console.error('Failed to load subscriptions for admin:', err);
-      setSubscriptions(getAllSubscriptionsFromCache());
+      setSubscriptions([]);
     } finally {
       setLoading(false);
     }
@@ -145,10 +99,9 @@ export const AdminSubscriptionManager: React.FC = () => {
 
     setIsExtending(true);
     try {
-      const updated = extendTrialByAdmin(
-        selectedSubForExtension,
+      const updated = await extendTrialOnServer(
+        selectedSubForExtension.userId,
         Number(extensionDays),
-        adminEmail,
         extensionReason.trim()
       );
 

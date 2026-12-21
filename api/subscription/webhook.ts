@@ -1,10 +1,18 @@
 import type { VercelRequest, VercelResponse } from '../_types';
-import crypto from 'crypto';
+import { verifyWebhookSignature } from '../_lib/razorpay';
+import { readRawBody } from '../_lib/rawBody';
+import { activateFromOrder } from '../_lib/subscriptions';
+import { supabaseAdmin } from '../_lib/supabaseAdmin';
+import { HttpError, sendError } from '../_lib/auth';
+
+// Signature is computed over the exact raw bytes, so the body must not be pre-parsed.
+export const config = { api: { bodyParser: false } };
 
 /**
- * Razorpay Webhook Handler
- * Processes subscription and payment events idempotently.
- * Verifies x-razorpay-signature using RAZORPAY_WEBHOOK_SECRET.
+ * Razorpay webhook for subscription purchases.
+ * - Always requires RAZORPAY_WEBHOOK_SECRET and a valid x-razorpay-signature.
+ * - On payment.captured / order.paid, activates the subscription for the
+ *   server-created order (idempotent with the browser verify-payment call).
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
@@ -13,78 +21,43 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
-    const signature = req.headers['x-razorpay-signature'] as string;
+    if (!webhookSecret) throw new Error('RAZORPAY_WEBHOOK_SECRET is not configured.');
 
-    // 1. Signature Verification
-    if (webhookSecret && signature) {
-      const rawBody = typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
-      const expectedSignature = crypto
-        .createHmac('sha256', webhookSecret)
-        .update(rawBody)
-        .digest('hex');
-
-      if (expectedSignature !== signature) {
-        console.error('Razorpay Webhook: Invalid signature');
-        return res.status(400).json({ error: 'Invalid webhook signature.' });
-      }
-    } else if (process.env.NODE_ENV === 'production' && !webhookSecret) {
-      console.warn('Razorpay Webhook: Warning - RAZORPAY_WEBHOOK_SECRET is not configured in production');
+    const rawBody = await readRawBody(req);
+    const signature = req.headers['x-razorpay-signature'] as string | undefined;
+    if (!signature || !verifyWebhookSignature(rawBody, signature, webhookSecret)) {
+      console.error('Razorpay Webhook: invalid or missing signature');
+      throw new HttpError(400, 'Invalid webhook signature.');
     }
 
-    const event = req.body?.event;
-    const payload = req.body?.payload;
+    const body = JSON.parse(rawBody);
+    const event: string = body.event;
 
-    console.log(`Razorpay Webhook received event: ${event}`);
-
-    // 2. Handle specific subscription & payment events
-    switch (event) {
-      case 'order.paid':
-      case 'payment.captured': {
-        const payment = payload?.payment?.entity;
-        const orderId = payment?.order_id;
-        const paymentId = payment?.id;
-        const amount = payment?.amount ? payment.amount / 100 : 0;
-        const email = payment?.email;
-        const notes = payment?.notes || {};
-
-        console.log(`Payment confirmed: ${paymentId} for order ${orderId}, user: ${email}, amount: ₹${amount}`);
-        // Database update via Supabase if configured on server
-        break;
+    if (event === 'payment.captured' || event === 'order.paid') {
+      const payment = body.payload?.payment?.entity;
+      const orderId: string | undefined = payment?.order_id;
+      if (orderId && payment?.id) {
+        // Only handle orders this app created for subscriptions.
+        const { data: order } = await supabaseAdmin()
+          .from('subscription_orders')
+          .select('order_id')
+          .eq('order_id', orderId)
+          .maybeSingle();
+        if (order) {
+          await activateFromOrder({
+            orderId,
+            paymentId: payment.id,
+            amountPaise: payment.amount,
+            actor: 'razorpay_webhook'
+          });
+        }
       }
-
-      case 'subscription.authenticated':
-      case 'subscription.activated': {
-        const subscription = payload?.subscription?.entity;
-        console.log(`Subscription activated: ${subscription?.id}`);
-        break;
-      }
-
-      case 'subscription.charged': {
-        const payment = payload?.payment?.entity;
-        const subscription = payload?.subscription?.entity;
-        console.log(`Subscription renewed/charged: ${subscription?.id}, payment: ${payment?.id}`);
-        break;
-      }
-
-      case 'subscription.halted':
-      case 'subscription.cancelled': {
-        const subscription = payload?.subscription?.entity;
-        console.log(`Subscription halted/cancelled: ${subscription?.id}`);
-        break;
-      }
-
-      default:
-        console.log(`Unhandled webhook event: ${event}`);
     }
+    // Other events (subscription.*) are acknowledged; the app sells fixed-term
+    // orders, not Razorpay recurring subscriptions.
 
-    // Always respond 200 to acknowledge receipt and prevent Razorpay retries
-    return res.status(200).json({
-      status: 'success',
-      received: true,
-      event
-    });
-  } catch (error: any) {
-    console.error('Webhook processing error:', error);
-    return res.status(500).json({ error: 'Internal server error processing webhook.' });
+    return res.status(200).json({ status: 'success', received: true, event });
+  } catch (err) {
+    return sendError(res, err);
   }
 }

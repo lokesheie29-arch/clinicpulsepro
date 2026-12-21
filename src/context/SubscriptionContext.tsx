@@ -8,16 +8,13 @@ import {
 } from '../types/subscription';
 import {
   DEFAULT_PLANS,
-  getUserSubscription,
-  initializeUserTrial,
+  fetchSubscriptionStatus,
+  verifyPaymentOnServer,
+  cancelSubscriptionOnServer,
+  extendTrialOnServer,
   evaluateSubscriptionStatus,
   calculateRemainingDays,
-  getTrialWarningLevel,
-  activatePaidSubscription,
-  extendTrialByAdmin,
-  cancelSubscriptionPlan,
-  saveUserSubscriptionLocally,
-  syncSubscriptionToSupabase
+  getTrialWarningLevel
 } from '../lib/subscriptionService';
 
 interface SubscriptionContextType {
@@ -30,19 +27,11 @@ interface SubscriptionContextType {
   isTrialActive: boolean;
   isTrialExpired: boolean;
   hasPaidAccess: boolean;
+  isAdmin: boolean;
   refreshSubscription: () => Promise<void>;
-  activatePaid: (
-    planId: string,
-    frequency: BillingFrequency,
-    amount: number,
-    paymentDetails: {
-      paymentId: string;
-      orderId?: string;
-      signature?: string;
-      method?: string;
-    }
-  ) => Promise<UserSubscription>;
-  extendTrial: (days: number, reason: string) => Promise<UserSubscription>;
+  /** Confirms a payment with the server, which verifies it and activates the plan. */
+  confirmPayment: (payment: { orderId: string; paymentId: string; signature?: string }) => Promise<UserSubscription>;
+  extendTrial: (userId: string, days: number, reason: string) => Promise<UserSubscription>;
   cancelSubscription: (reason?: string) => Promise<UserSubscription>;
 }
 
@@ -51,52 +40,33 @@ const SubscriptionContext = createContext<SubscriptionContextType | undefined>(u
 export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, isSignedIn, isLoaded } = useUser();
   const [subscription, setSubscription] = useState<UserSubscription | null>(null);
+  const [isAdmin, setIsAdmin] = useState<boolean>(false);
+  const [serverAllowsAccess, setServerAllowsAccess] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [plans] = useState<SubscriptionPlan[]>(DEFAULT_PLANS);
 
-  const isMasterAdmin = user?.primaryEmailAddress?.emailAddress === 'lokesheie29@gmail.com';
-
-  // Load or initialize user subscription
+  // The server decides access (trial creation, expiry, admin). The browser only displays it.
   const loadUserSub = useCallback(async () => {
     if (!isLoaded) return;
     if (!isSignedIn || !user) {
       setSubscription(null);
+      setIsAdmin(false);
+      setServerAllowsAccess(false);
       setLoading(false);
       return;
     }
 
     setLoading(true);
     try {
-      const email = user.primaryEmailAddress?.emailAddress || '';
-      let existingSub = await getUserSubscription(user.id, email);
-
-      if (!existingSub) {
-        // Initialize 30-day trial automatically
-        const userCreatedAt = user.createdAt ? new Date(user.createdAt) : new Date();
-        const userName = user.fullName || user.firstName || 'Healthcare Practitioner';
-        const defaultClinic = 'ClinicPulse Healthcare Center';
-        
-        existingSub = initializeUserTrial(
-          user.id,
-          email,
-          userName,
-          defaultClinic,
-          'hospital',
-          userCreatedAt
-        );
-      } else {
-        // Re-evaluate current status against true timestamp
-        const evaluated = evaluateSubscriptionStatus(existingSub);
-        if (evaluated !== existingSub.status) {
-          existingSub = { ...existingSub, status: evaluated, updatedAt: new Date().toISOString() };
-          saveUserSubscriptionLocally(existingSub);
-          syncSubscriptionToSupabase(existingSub);
-        }
-      }
-
-      setSubscription(existingSub);
+      const result = await fetchSubscriptionStatus();
+      setSubscription(result.subscription);
+      setIsAdmin(result.isAdmin);
+      setServerAllowsAccess(result.canAccessApp);
     } catch (err) {
       console.error('Error loading subscription state:', err);
+      setSubscription(null);
+      setIsAdmin(false);
+      setServerAllowsAccess(false);
     } finally {
       setLoading(false);
     }
@@ -137,53 +107,25 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const isTrialValid = subscription?.status === 'trialing' && remainingDays > 0;
   const isExpired = subscription?.status === 'trial_expired' || (subscription?.status === 'trialing' && remainingDays === 0);
 
-  // Master admin always has access for system oversight; users must have active trial or paid plan
-  const canAccessApp = isMasterAdmin || isPaidActive || isTrialValid;
+  // Access is granted by the server response; the client clock can only revoke it
+  // (so an expiry shows immediately), never extend it.
+  const canAccessApp = serverAllowsAccess && (isAdmin || isPaidActive || isTrialValid);
 
-  const handleActivatePaid = async (
-    planId: string,
-    frequency: BillingFrequency,
-    amount: number,
-    paymentDetails: {
-      paymentId: string;
-      orderId?: string;
-      signature?: string;
-      method?: string;
-    }
-  ): Promise<UserSubscription> => {
-    if (!subscription && user) {
-      // Create base subscription if missing
-      const email = user.primaryEmailAddress?.emailAddress || '';
-      const baseSub = initializeUserTrial(
-        user.id,
-        email,
-        user.fullName || 'Practitioner',
-        'ClinicPulse Healthcare Center',
-        'hospital'
-      );
-      const updated = activatePaidSubscription(baseSub, planId, frequency, amount, paymentDetails);
-      setSubscription(updated);
-      return updated;
-    }
-
-    if (!subscription) throw new Error('No user subscription found to activate.');
-
-    const updated = activatePaidSubscription(subscription, planId, frequency, amount, paymentDetails);
+  const confirmPayment: SubscriptionContextType['confirmPayment'] = async (payment) => {
+    const updated = await verifyPaymentOnServer(payment);
     setSubscription(updated);
+    setServerAllowsAccess(true);
     return updated;
   };
 
-  const handleExtendTrial = async (days: number, reason: string): Promise<UserSubscription> => {
-    if (!subscription) throw new Error('No active subscription to extend.');
-    const adminEmail = user?.primaryEmailAddress?.emailAddress || 'admin@clinicpulsepro.com';
-    const updated = extendTrialByAdmin(subscription, days, adminEmail, reason);
-    setSubscription(updated);
+  const handleExtendTrial = async (userId: string, days: number, reason: string): Promise<UserSubscription> => {
+    const updated = await extendTrialOnServer(userId, days, reason);
+    if (subscription && updated.userId === subscription.userId) setSubscription(updated);
     return updated;
   };
 
   const handleCancelSubscription = async (reason?: string): Promise<UserSubscription> => {
-    if (!subscription) throw new Error('No active subscription to cancel.');
-    const updated = cancelSubscriptionPlan(subscription, reason);
+    const updated = await cancelSubscriptionOnServer(reason);
     setSubscription(updated);
     return updated;
   };
@@ -200,8 +142,9 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
         isTrialActive: isTrialValid,
         isTrialExpired: isExpired && !isPaidActive,
         hasPaidAccess: isPaidActive,
+        isAdmin,
         refreshSubscription: loadUserSub,
-        activatePaid: handleActivatePaid,
+        confirmPayment,
         extendTrial: handleExtendTrial,
         cancelSubscription: handleCancelSubscription
       }}

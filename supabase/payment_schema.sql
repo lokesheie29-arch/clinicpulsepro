@@ -12,8 +12,8 @@ CREATE TABLE IF NOT EXISTS organization_payment_configs (
     gateway_provider TEXT NOT NULL DEFAULT 'razorpay' CHECK (gateway_provider IN ('razorpay', 'cashfree', 'custom_upi')),
     environment_mode TEXT NOT NULL DEFAULT 'sandbox' CHECK (environment_mode IN ('sandbox', 'production')),
     key_id TEXT NOT NULL,
-    key_secret TEXT NOT NULL,
-    webhook_secret TEXT NOT NULL,
+    -- Gateway secrets are NOT stored here: see organization_payment_secrets
+    -- (migration 20261222_payment_secrets.sql).
     merchant_vpa TEXT NOT NULL,
     merchant_name TEXT NOT NULL,
     bank_account JSONB NOT NULL DEFAULT '{}'::jsonb,
@@ -72,19 +72,6 @@ CREATE INDEX IF NOT EXISTS idx_payment_txns_gateway_id ON payment_transactions(g
 ALTER TABLE organization_payment_configs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE payment_transactions ENABLE ROW LEVEL SECURITY;
 
--- 5. Safe Multi-Tenant Policies (Allow authenticated / anon for ERP simulator)
-DROP POLICY IF EXISTS "Allow read access to payment configs" ON organization_payment_configs;
-CREATE POLICY "Allow read access to payment configs" ON organization_payment_configs
-    FOR SELECT USING (true);
-
-DROP POLICY IF EXISTS "Allow write access to payment configs" ON organization_payment_configs;
-CREATE POLICY "Allow write access to payment configs" ON organization_payment_configs
-    FOR ALL USING (true);
-
-DROP POLICY IF EXISTS "Allow read access to transactions" ON payment_transactions;
-CREATE POLICY "Allow read access to transactions" ON payment_transactions
-    FOR SELECT USING (true);
-
-DROP POLICY IF EXISTS "Allow write access to transactions" ON payment_transactions;
-CREATE POLICY "Allow write access to transactions" ON payment_transactions
-    FOR ALL USING (true);
+-- 5. Policies
+-- Tenant isolation policies (owner_id = Clerk user id) are created by
+-- supabase/migrations/20261221_security_rls.sql. Do not add USING (true) policies.

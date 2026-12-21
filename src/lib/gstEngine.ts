@@ -450,8 +450,10 @@ export const numberToIndianWords = (num: number): string => {
     return convertGroup(Math.floor(n / 10000000)) + ' Crore' + (n % 10000000 ? ' ' + convertGroup(n % 10000000) : '');
   };
 
-  const rupees = Math.floor(Math.abs(num));
-  const paise = Math.round((Math.abs(num) - rupees) * 100);
+  // Work in whole paise so values like 1.999 carry into rupees instead of producing "100 Paise".
+  const totalPaise = Math.round(Math.abs(num) * 100);
+  const rupees = Math.floor(totalPaise / 100);
+  const paise = totalPaise % 100;
 
   let result = (num < 0 ? 'Minus ' : '') + 'Rupees ' + convertGroup(rupees);
   if (paise > 0) {

@@ -1,23 +1,8 @@
 import type { VercelRequest, VercelResponse } from '../_types';
-
-// Server-side Plan Configuration (Never trust client prices)
-const PLAN_PRICES: Record<string, Record<string, number>> = {
-  starter: {
-    monthly: 499,
-    quarterly: 1347, // 10% off
-    annual: 4788     // 20% off
-  },
-  professional: {
-    monthly: 999,
-    quarterly: 2697,
-    annual: 9588
-  },
-  enterprise: {
-    monthly: 1999,
-    quarterly: 5397,
-    annual: 19188
-  }
-};
+import { requireUser, sendError, HttpError } from '../_lib/auth';
+import { priceFor } from '../_lib/plans';
+import { isSandboxPaymentsAllowed } from '../_lib/env';
+import { supabaseAdmin } from '../_lib/supabaseAdmin';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
@@ -25,56 +10,66 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const { planId, billingFrequency, clinicName, userEmail, userName, userPhone, gstin } = req.body;
+    const user = await requireUser(req);
+    const { planId, billingFrequency, clinicName, userPhone, gstin } = req.body || {};
 
-    if (!planId || !billingFrequency) {
-      return res.status(400).json({ error: 'Missing planId or billingFrequency.' });
-    }
+    const price = priceFor(String(planId), String(billingFrequency));
+    if (!price) throw new HttpError(400, 'Invalid plan or billing frequency.');
+    const { baseAmount, gstAmount, totalAmount, amountInPaise } = price;
+    const breakdown = { baseAmount, gstAmount, totalAmount };
 
-    const planTier = PLAN_PRICES[planId];
-    if (!planTier || !planTier[billingFrequency]) {
-      return res.status(400).json({ error: 'Invalid plan or billing frequency.' });
-    }
-
-    const baseAmount = planTier[billingFrequency];
-    const gstAmount = Math.round(baseAmount * 0.18);
-    const totalAmount = baseAmount + gstAmount;
-    const amountInPaise = totalAmount * 100;
-
+    const db = supabaseAdmin();
     const keyId = process.env.RAZORPAY_KEY_ID || process.env.VITE_RAZORPAY_KEY_ID;
     const keySecret = process.env.RAZORPAY_KEY_SECRET;
 
-    // Sandbox / Test Mode fallback if keys not configured
-    if (!keyId || !keySecret || keyId.includes('your_key') || keySecret.includes('your_secret')) {
-      const mockOrderId = `order_mock_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+    const saveOrder = async (orderId: string, mode: 'live' | 'sandbox') => {
+      const { error } = await db.from('subscription_orders').insert({
+        order_id: orderId,
+        user_id: user.userId,
+        user_email: user.email,
+        clinic_name: clinicName || null,
+        plan_id: planId,
+        billing_frequency: billingFrequency,
+        amount_paise: amountInPaise,
+        currency: 'INR',
+        mode,
+        status: 'created'
+      });
+      if (error) throw error;
+    };
+
+    // Sandbox orders exist only outside production and only without live keys.
+    if (isSandboxPaymentsAllowed()) {
+      const orderId = `order_mock_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      await saveOrder(orderId, 'sandbox');
       return res.status(200).json({
-        orderId: mockOrderId,
+        orderId,
         amount: amountInPaise,
         currency: 'INR',
         keyId: keyId || 'rzp_test_placeholder',
         mode: 'sandbox',
-        breakdown: { baseAmount, gstAmount, totalAmount }
+        breakdown
       });
     }
 
-    // Call official Razorpay Orders API server-side
+    if (!keyId || !keySecret) {
+      throw new HttpError(503, 'Payments are not configured.');
+    }
+
     const basicAuth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
     const razorpayResponse = await fetch('https://api.razorpay.com/v1/orders', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Basic ${basicAuth}`
-      },
+      headers: { 'Content-Type': 'application/json', Authorization: `Basic ${basicAuth}` },
       body: JSON.stringify({
         amount: amountInPaise,
         currency: 'INR',
         receipt: `rcpt_sub_${Date.now()}`,
         notes: {
+          userId: user.userId,
           planId,
           billingFrequency,
           clinicName: clinicName || '',
-          userEmail: userEmail || '',
-          userName: userName || '',
+          userEmail: user.email,
           userPhone: userPhone || '',
           gstin: gstin || ''
         }
@@ -82,12 +77,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
 
     if (!razorpayResponse.ok) {
-      const errorData = await razorpayResponse.json();
-      console.error('Razorpay Order API error:', errorData);
-      return res.status(500).json({ error: 'Failed to create Razorpay order', details: errorData });
+      console.error('Razorpay Order API error:', await razorpayResponse.text());
+      throw new HttpError(502, 'Failed to create payment order.');
     }
 
     const orderData = await razorpayResponse.json();
+    await saveOrder(orderData.id, 'live');
 
     return res.status(200).json({
       orderId: orderData.id,
@@ -95,10 +90,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       currency: orderData.currency,
       keyId,
       mode: 'live',
-      breakdown: { baseAmount, gstAmount, totalAmount }
+      breakdown
     });
-  } catch (err: any) {
-    console.error('Order creation error:', err);
-    return res.status(500).json({ error: 'Internal server error', message: err.message });
+  } catch (err) {
+    return sendError(res, err);
   }
 }

@@ -8,8 +8,8 @@ export const initialPaymentConfigs: Record<'hospital' | 'laboratory' | 'pharmacy
     gatewayProvider: 'razorpay',
     environmentMode: 'sandbox',
     keyId: 'rzp_test_9XkL8mP2vQ4wR1',
-    keySecret: 'sec_test_k93Lmx8291PqLaZ9',
-    webhookSecret: 'whsec_9201948201948201',
+    hasKeySecret: false,
+    hasWebhookSecret: false,
     merchantVpa: 'clinicpulse.hospital@hdfcbank',
     merchantName: 'ClinicPulse Multispecialty Hospital',
     bankAccount: {
@@ -37,8 +37,8 @@ export const initialPaymentConfigs: Record<'hospital' | 'laboratory' | 'pharmacy
     gatewayProvider: 'razorpay',
     environmentMode: 'sandbox',
     keyId: 'rzp_test_7TyK3wB9xM1pL5',
-    keySecret: 'sec_test_j38Klq209381LaA1',
-    webhookSecret: 'whsec_4810294819284192',
+    hasKeySecret: false,
+    hasWebhookSecret: false,
     merchantVpa: 'clinicpulse.diagnostics@icici',
     merchantName: 'ClinicPulse Diagnostics Lab',
     bankAccount: {
@@ -66,8 +66,8 @@ export const initialPaymentConfigs: Record<'hospital' | 'laboratory' | 'pharmacy
     gatewayProvider: 'razorpay',
     environmentMode: 'sandbox',
     keyId: 'rzp_test_4RtP9vL1zQ8mK2',
-    keySecret: 'sec_test_m72Kp91840291PaX',
-    webhookSecret: 'whsec_1928374650192834',
+    hasKeySecret: false,
+    hasWebhookSecret: false,
     merchantVpa: 'clinicpulse.medstore@sbi',
     merchantName: 'ClinicPulse MedStore Pharmacy',
     bankAccount: {

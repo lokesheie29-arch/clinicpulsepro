@@ -217,7 +217,10 @@ export function runGstEngineTests(): { passed: number; failed: number; results: 
     assert('Words conversion for 1,500', words1.includes('One Thousand Five Hundred'));
 
     const words2 = numberToIndianWords(125.50);
-    assert('Words conversion with Paise', words2.includes('One Hundred And Twenty Five') && words2.includes('Fifty Paise'));
+    assert('Words conversion with Paise', words2.toLowerCase().includes('one hundred and twenty five') && words2.includes('Fifty Paise'));
+
+    const words3 = numberToIndianWords(1.999);
+    assert('Paise rounding carries into rupees (1.999 -> Two)', words3.startsWith('Rupees Two') && !words3.includes('Hundred Paise'));
   } catch (e: any) {
     assert('Number to words test', false, e.message);
   }

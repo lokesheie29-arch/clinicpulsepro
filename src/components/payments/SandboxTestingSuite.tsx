@@ -15,6 +15,9 @@ import {
 import { usePayment } from '../../context/PaymentContext';
 import { useAppState } from '../../context/AppStateContext';
 
+// Simulation only. Real webhook secrets are write-only and never available in the browser.
+const DEMO_SIGNING_SECRET = 'whsec_demo_simulation_only';
+
 export const SandboxTestingSuite: React.FC = () => {
   const { invoices } = useAppState();
   const { activeConfig, simulateWebhookArrival, recordFailedPayment, resetPaymentData } = usePayment();
@@ -31,7 +34,7 @@ export const SandboxTestingSuite: React.FC = () => {
   const [logs, setLogs] = useState<string[]>([
     `[INIT] Sandbox Webhook & Cryptographic Verification Engine initialized`,
     `[INFO] Target Environment: ${activeConfig.environmentMode.toUpperCase()}`,
-    `[INFO] Active Webhook Secret: ${activeConfig.webhookSecret.substring(0, 8)}••••••••`
+    `[INFO] Simulation signing secret: ${DEMO_SIGNING_SECRET.substring(0, 8)}•••• (demo only, not your real webhook secret)`
   ]);
 
   const targetInvoice = invoices.find(i => i.id === selectedInvoiceId) || invoices[0];
@@ -46,7 +49,7 @@ export const SandboxTestingSuite: React.FC = () => {
     setIsDispatching(true);
 
     addLog(`Dispatching simulated webhook event: '${eventType}' for ${targetInvoice.id}...`);
-    addLog(`Computing cryptographic HMAC-SHA256 signature with secret '${activeConfig.webhookSecret.substring(0, 6)}...'`);
+    addLog(`Computing cryptographic HMAC-SHA256 signature with the demo secret '${DEMO_SIGNING_SECRET.substring(0, 6)}...'`);
 
     try {
       await new Promise(r => setTimeout(r, 600));

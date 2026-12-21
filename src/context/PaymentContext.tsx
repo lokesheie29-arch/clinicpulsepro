@@ -10,6 +10,8 @@ import {
 import { initialPaymentConfigs, initialPaymentTransactions } from '../data/mockPaymentData';
 import { useAppState } from './AppStateContext';
 import { supabase } from '../lib/supabase';
+import { authedJson } from '../lib/api';
+import { useUser } from '@clerk/react';
 
 interface CreateOrderOptions {
   invoiceId: string;
@@ -37,7 +39,7 @@ interface PaymentContextType {
   transactions: PaymentTransaction[];
   filteredTransactions: PaymentTransaction[];
   metrics: PaymentDashboardMetrics;
-  updateOrgConfig: (type: OrgType, updated: Partial<OrgPaymentConfig>) => void;
+  updateOrgConfig: (type: OrgType, updated: Partial<OrgPaymentConfig>) => Promise<void>;
   createPaymentOrder: (opts: CreateOrderOptions) => PaymentOrderResult;
   verifyAndRecordPayment: (
     orderId: string,
@@ -74,14 +76,33 @@ interface PaymentContextType {
 const PaymentContext = createContext<PaymentContextType | undefined>(undefined);
 
 const CONFIGS_STORAGE_KEY = 'clinicpulse_payment_configs_v2';
+
+/** Secrets are write-only: remove them before anything is kept in browser state or storage. */
+const stripSecrets = (cfg: OrgPaymentConfig): OrgPaymentConfig => {
+  const { keySecret, webhookSecret, ...rest } = cfg;
+  return {
+    ...rest,
+    hasKeySecret: rest.hasKeySecret ?? !!keySecret,
+    hasWebhookSecret: rest.hasWebhookSecret ?? !!webhookSecret
+  };
+};
 const TRANSACTIONS_STORAGE_KEY = 'clinicpulse_payment_transactions_v2';
 
 export const PaymentProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { orgType, updateInvoicePaymentStatus } = useAppState();
+  const { isSignedIn } = useUser();
 
   const [paymentConfigs, setPaymentConfigs] = useState<Record<OrgType, OrgPaymentConfig>>(() => {
     const saved = localStorage.getItem(CONFIGS_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : initialPaymentConfigs;
+    if (!saved) return initialPaymentConfigs;
+    try {
+      // Drop any secrets stored by older versions of the app.
+      const parsed = JSON.parse(saved) as Record<OrgType, OrgPaymentConfig>;
+      (Object.keys(parsed) as OrgType[]).forEach(t => { parsed[t] = stripSecrets(parsed[t]); });
+      return parsed;
+    } catch {
+      return initialPaymentConfigs;
+    }
   });
 
   const [transactions, setTransactions] = useState<PaymentTransaction[]>(() => {
@@ -97,6 +118,23 @@ export const PaymentProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     localStorage.setItem(TRANSACTIONS_STORAGE_KEY, JSON.stringify(transactions));
   }, [transactions]);
+
+  // Load saved gateway settings from the server (secrets are never included).
+  useEffect(() => {
+    if (!isSignedIn) return;
+    authedJson('/api/payments/config')
+      .then(({ configs }) => {
+        if (!configs) return;
+        setPaymentConfigs(prev => {
+          const next = { ...prev };
+          (Object.keys(configs) as OrgType[]).forEach(t => {
+            next[t] = { ...prev[t], ...configs[t] };
+          });
+          return next;
+        });
+      })
+      .catch(err => console.warn('Could not load payment settings:', err.message));
+  }, [isSignedIn]);
 
   // Attempt to load from Supabase if table exists
   useEffect(() => {
@@ -212,26 +250,41 @@ export const PaymentProvider: React.FC<{ children: React.ReactNode }> = ({ child
     };
   }, [transactions, orgType]);
 
-  // Update Org Payment Config
-  const updateOrgConfig = (type: OrgType, updated: Partial<OrgPaymentConfig>) => {
+  // Update Org Payment Config. Resolves once the server has stored it; rejects on failure.
+  // Secrets in `updated` go to the server only and are not kept in browser state.
+  const updateOrgConfig = async (type: OrgType, updated: Partial<OrgPaymentConfig>): Promise<void> => {
+    const { keySecret, webhookSecret, ...safe } = updated;
+    const hasKeySecret = !!keySecret?.trim();
+    const hasWebhookSecret = !!webhookSecret?.trim();
+
+    const previous = paymentConfigs;
     setPaymentConfigs(prev => ({
       ...prev,
       [type]: {
         ...prev[type],
-        ...updated,
+        ...safe,
+        hasKeySecret: hasKeySecret || prev[type].hasKeySecret,
+        hasWebhookSecret: hasWebhookSecret || prev[type].hasWebhookSecret,
         updatedAt: new Date().toISOString()
       }
     }));
 
-    // Sync to Supabase in background
-    supabase
-      .from('organization_payment_configs')
-      .upsert({
-        organization_type: type,
-        ...updated,
-        updated_at: new Date().toISOString()
-      })
-      .then();
+    try {
+      const { config } = await authedJson('/api/payments/config', {
+        method: 'PUT',
+        body: JSON.stringify({
+          organizationType: type,
+          config: safe,
+          keySecret: hasKeySecret ? keySecret : undefined,
+          webhookSecret: hasWebhookSecret ? webhookSecret : undefined
+        })
+      });
+      // Server response is the source of truth (e.g. bank verification state).
+      setPaymentConfigs(prev => ({ ...prev, [type]: { ...prev[type], ...config } }));
+    } catch (err) {
+      setPaymentConfigs(previous);
+      throw err;
+    }
   };
 
   // Create Order with Dynamic UPI Intent
@@ -465,7 +518,7 @@ export const PaymentProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const config = paymentConfigs[type];
     await new Promise(resolve => setTimeout(resolve, 800)); // Simulate realistic network ping
 
-    if (!config.keyId || !config.keySecret) {
+    if (!config.keyId || !config.hasKeySecret) {
       return {
         success: false,
         message: 'Missing Gateway Key ID or Key Secret. Please enter valid credentials.'

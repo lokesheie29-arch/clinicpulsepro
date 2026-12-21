@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { useSubscription } from '../context/SubscriptionContext';
+import { authedJson } from '../lib/api';
 import { BillingFrequency } from '../types/subscription';
 
 export type PlanId = 'starter' | 'professional' | 'enterprise';
@@ -107,7 +108,7 @@ export const CheckoutPage = ({
   onBack: () => void;
   onSuccess?: () => void;
 }) => {
-  const { subscription, activatePaid } = useSubscription();
+  const { subscription, confirmPayment } = useSubscription();
 
   const [selectedPlanId, setSelectedPlanId] = useState<PlanId>(initialPlan);
   const [billingCycle, setBillingCycle] = useState<BillingCycle>(initialBilling);
@@ -180,110 +181,72 @@ export const CheckoutPage = ({
     setErrorMessage(null);
 
     try {
-      // 1. Create Order via secure backend serverless API
-      let orderData: any = null;
-      try {
-        const orderRes = await fetch('/api/subscription/create-order', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            planId: plan.id,
-            billingFrequency: billingCycle,
-            clinicName: formData.clinicName,
-            userEmail: formData.email,
-            userName: formData.fullName,
-            userPhone: formData.phone,
-            gstin: formData.gstin
-          })
-        });
+      // 1. The server creates the order and decides the price. A failure here is
+      //    an error, never a silent fallback to a simulated payment.
+      const orderData = await authedJson('/api/subscription/create-order', {
+        method: 'POST',
+        body: JSON.stringify({
+          planId: plan.id,
+          billingFrequency: billingCycle,
+          clinicName: formData.clinicName,
+          userPhone: formData.phone,
+          gstin: formData.gstin
+        })
+      });
 
-        if (orderRes.ok) {
-          orderData = await orderRes.json();
-        }
-      } catch (e) {
-        console.warn('Backend order creation endpoint notice, evaluating client gateway:', e);
+      const orderId: string = orderData.orderId;
+
+      // 2. Sandbox order (only issued by the server outside production)
+      if (orderData.mode === 'sandbox') {
+        setTimeout(async () => {
+          try {
+            const mockPaymentId = `pay_mock_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+            await completeSubscription(mockPaymentId, orderId, 'Sandbox Simulation Mode');
+          } catch (e: any) {
+            setIsProcessing(false);
+            setErrorMessage(e.message || 'Sandbox payment failed.');
+          }
+        }, 800);
+        return;
       }
 
-      // Check if order returned sandbox mode or real Razorpay order
-      const orderId = orderData?.orderId || `order_${Date.now()}`;
-      const effectiveKey = orderData?.keyId || razorpayKey;
-      const isSandboxMode = orderData?.sandbox || !effectiveKey || effectiveKey.includes('your_key') || effectiveKey === 'rzp_test_placeholder';
-
-      // 2. Sandbox / Test Mode fallback if no real live keys configured yet
-      if (isSandboxMode || !window.Razorpay) {
-        setTimeout(async () => {
-          const mockPaymentId = `pay_mock_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-          await completeSubscription(mockPaymentId, orderId, 'Sandbox Simulation Mode');
-        }, 1200);
-        return;
+      if (!window.Razorpay) {
+        throw new Error('Payment gateway failed to load. Please refresh and try again.');
       }
 
       // 3. Live Razorpay Modal Gateway
       const options = {
-        key: effectiveKey,
-        amount: (orderData?.amountInPaise) || (totalAmount * 100),
+        key: orderData.keyId || razorpayKey,
+        amount: orderData.amount,
         currency: 'INR',
         name: 'ClinicPulse Pro',
         description: `${plan.name} (${billingCycle.toUpperCase()}) License`,
         image: 'https://clinicpulsepro.com/logo.png',
-        order_id: orderId.startsWith('order_mock_') ? undefined : orderId,
+        order_id: orderId,
         prefill: {
           name: formData.fullName,
           email: formData.email,
           contact: formData.phone
         },
-        notes: {
-          clinicName: formData.clinicName,
-          orgType: orgType,
-          planId: plan.id,
-          billingFrequency: billingCycle,
-          gstin: formData.gstin || 'Unregistered'
-        },
         theme: {
           color: '#0D9488' // Teal-600
         },
         handler: async function (response: any) {
-          // Verify signature with backend
           try {
-            const verifyRes = await fetch('/api/subscription/verify-payment', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                orderId: response.razorpay_order_id || orderId,
-                paymentId: response.razorpay_payment_id,
-                signature: response.razorpay_signature,
-                planId: plan.id,
-                billingFrequency: billingCycle,
-                userId: subscription?.userId,
-                userEmail: formData.email,
-                clinicName: formData.clinicName,
-                amount: totalAmount
-              })
-            });
-
-            if (verifyRes.ok) {
-              const verifyData = await verifyRes.json();
-              if (verifyData.verified) {
-                await completeSubscription(
-                  response.razorpay_payment_id,
-                  response.razorpay_order_id || orderId,
-                  'Razorpay 256-Bit Verified Payment',
-                  response.razorpay_signature
-                );
-                return;
-              }
-            }
-          } catch (vErr) {
-            console.warn('Backend payment verification fallback:', vErr);
+            // The server verifies the signature and activates the plan.
+            await completeSubscription(
+              response.razorpay_payment_id,
+              response.razorpay_order_id || orderId,
+              'Razorpay 256-Bit Verified Payment',
+              response.razorpay_signature
+            );
+          } catch (vErr: any) {
+            setIsProcessing(false);
+            setErrorMessage(
+              (vErr?.message || 'Payment verification failed.') +
+                ' If money was deducted, your plan will activate automatically within a few minutes.'
+            );
           }
-
-          // Complete subscription
-          await completeSubscription(
-            response.razorpay_payment_id,
-            response.razorpay_order_id || orderId,
-            'Razorpay Direct Gateway',
-            response.razorpay_signature
-          );
         },
         modal: {
           ondismiss: function () {
@@ -310,13 +273,12 @@ export const CheckoutPage = ({
     method: string, 
     signature?: string
   ) => {
+    // Throws if the server cannot verify the payment; the success screen below
+    // is only ever reached after the server has activated the plan.
+    const activated = await confirmPayment({ orderId, paymentId, signature });
     setIsProcessing(false);
-    
-    let validityDays = 30;
-    if (billingCycle === 'quarterly') validityDays = 90;
-    if (billingCycle === 'annual') validityDays = 365;
 
-    const validUntilDate = new Date(Date.now() + validityDays * 24 * 60 * 60 * 1000);
+    const validUntilDate = new Date(activated.currentPeriodEnd);
 
     const subRecord = {
       paymentId,
@@ -339,18 +301,6 @@ export const CheckoutPage = ({
       })
     };
 
-    try {
-      await activatePaid(plan.id, billingCycle, totalAmount, {
-        paymentId,
-        orderId,
-        signature,
-        method
-      });
-    } catch (actErr) {
-      console.warn('Subscription activation context notice:', actErr);
-    }
-
-    localStorage.setItem('clinicpulse_active_subscription', JSON.stringify(subRecord));
     setPaymentSuccess(subRecord);
 
     confetti({
