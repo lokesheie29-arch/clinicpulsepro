@@ -8,7 +8,6 @@ vi.mock('../_lib/supabaseAdmin', () => ({
   }
 }));
 
-import paymentWebhook from '../payment-webhook.js';
 import subscriptionWebhook from '../subscription/webhook.js';
 
 const SECRET = 'whsec_test';
@@ -30,7 +29,6 @@ function makeRes() {
 const sign = (body: string, secret = SECRET) => crypto.createHmac('sha256', secret).update(body).digest('hex');
 
 describe.each([
-  ['payment-webhook', paymentWebhook],
   ['subscription/webhook', subscriptionWebhook]
 ])('%s', (_name, handler) => {
   beforeEach(() => {

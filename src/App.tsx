@@ -8,7 +8,6 @@ import { ProfileModal } from './components/ProfileModal';
 import { DataImportWizard } from './components/DataImportWizard';
 import { OrgTypeSelectionModal } from './components/OrgTypeSelectionModal';
 import { LegalModal, LegalTab } from './components/LegalModal';
-import { PatientBillView } from './components/PatientBillView';
 import { CheckoutPage, PlanId, BillingCycle } from './components/CheckoutPage';
 import { AdminPanel } from './components/AdminPanel';
 import { TrialBanner } from './components/subscription/TrialBanner';
@@ -16,7 +15,6 @@ import { TrialExpiredLock } from './components/subscription/TrialExpiredLock';
 import { SubscriptionDashboard } from './components/subscription/SubscriptionDashboard';
 import { AppStateProvider, useAppState } from './context/AppStateContext';
 import { ProcurementProvider } from './context/ProcurementContext';
-import { PaymentProvider } from './context/PaymentContext';
 import { SubscriptionProvider, useSubscription } from './context/SubscriptionContext';
 import { BillingProvider } from './context/BillingContext';
 import {
@@ -42,10 +40,9 @@ const AppContent = () => {
   const [showOrgTypeModal, setShowOrgTypeModal] = useState(false);
   const [showLandingPage, setShowLandingPage] = useState(false);
   const [legalModalTab, setLegalModalTab] = useState<LegalTab | null>(null);
-  const [billViewData, setBillViewData] = useState<{ id?: string; data?: string } | null>(null);
   const [checkoutParams, setCheckoutParams] = useState<{ plan?: PlanId; billing?: BillingCycle } | null>(null);
 
-  // Listen to URL hash for direct links (#privacy, #terms, #gst, #drug-license, #view-bill, #checkout, #subscription)
+  // Listen to URL hash for direct links (#privacy, #terms, #gst, #drug-license, #checkout, #subscription)
   useEffect(() => {
     const handleHashChange = () => {
       const fullHash = window.location.hash.replace(/^#/, '');
@@ -79,20 +76,6 @@ const AppContent = () => {
         return;
       } else {
         setCheckoutParams(null);
-      }
-
-      if (fullHash.startsWith('view-bill') || fullHash.startsWith('bill')) {
-        const qIndex = fullHash.indexOf('?');
-        if (qIndex !== -1) {
-          const params = new URLSearchParams(fullHash.slice(qIndex + 1));
-          setBillViewData({
-            id: params.get('id') || undefined,
-            data: params.get('data') || undefined
-          });
-        } else {
-          setBillViewData({ id: undefined, data: undefined });
-        }
-        return;
       }
 
       const hash = fullHash.toLowerCase();
@@ -344,18 +327,6 @@ const AppContent = () => {
         }}
       />
 
-      {/* Patient Public Bill & Official PDF Viewer */}
-      {billViewData && (
-        <PatientBillView
-          billData={billViewData}
-          onClose={() => {
-            setBillViewData(null);
-            if (window.location.hash.startsWith('#view-bill') || window.location.hash.startsWith('#bill')) {
-              history.replaceState(null, '', window.location.pathname);
-            }
-          }}
-        />
-      )}
     </div>
   );
 };
@@ -363,7 +334,6 @@ const AppContent = () => {
 function App() {
   return (
     <AppStateProvider>
-      <PaymentProvider>
         <ProcurementProvider>
           <SubscriptionProvider>
             <BillingProvider>
@@ -371,7 +341,6 @@ function App() {
             </BillingProvider>
           </SubscriptionProvider>
         </ProcurementProvider>
-      </PaymentProvider>
     </AppStateProvider>
   );
 }
