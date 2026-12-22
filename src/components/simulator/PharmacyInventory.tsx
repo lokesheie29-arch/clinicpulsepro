@@ -80,7 +80,8 @@ export const PharmacyInventory = ({ onNewBill }: { onNewBill?: () => void }) => 
     stock: 0,
     minStockAlert: 50, // Default low stock alert threshold
     expiryDate: '',
-    category: 'General'
+    category: 'General',
+    schedule: 'none'
   });
 
   // Calculate detailed expiry tier for any medicine
@@ -301,7 +302,8 @@ export const PharmacyInventory = ({ onNewBill }: { onNewBill?: () => void }) => 
       stock: Number(newMed.stock) || 0,
       minStockAlert: Number(newMed.minStockAlert) || 50,
       expiryDate: newMed.expiryDate,
-      category: newMed.category || 'General'
+      category: newMed.category || 'General',
+      schedule: newMed.schedule || 'none'
     } as Medicine);
 
     setShowAddModal(false);
@@ -316,7 +318,8 @@ export const PharmacyInventory = ({ onNewBill }: { onNewBill?: () => void }) => 
       stock: 0,
       minStockAlert: 50,
       expiryDate: '',
-      category: 'General'
+      category: 'General',
+      schedule: 'none'
     });
     setAlertSuccessMsg('New medicine added with customized low stock alert threshold!');
   };
@@ -862,6 +865,19 @@ export const PharmacyInventory = ({ onNewBill }: { onNewBill?: () => void }) => 
                     className="w-full p-2 border border-slate-200 rounded-lg text-sm outline-none"
                     placeholder="3004"
                   />
+                </div>
+                <div className="col-span-2">
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Drug Schedule</label>
+                  <select
+                    value={newMed.schedule || 'none'}
+                    onChange={e => setNewMed({ ...newMed, schedule: e.target.value as Medicine['schedule'] })}
+                    className="w-full p-2 border border-slate-200 rounded-lg text-sm outline-none bg-white"
+                  >
+                    <option value="none">Normal (no prescription record needed)</option>
+                    <option value="H">Schedule H (prescription needed)</option>
+                    <option value="H1">Schedule H1 (prescription + separate register, kept 3 years)</option>
+                    <option value="X">Schedule X (narcotic / psychotropic)</option>
+                  </select>
                 </div>
               </div>
 

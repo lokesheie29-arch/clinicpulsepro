@@ -19,6 +19,7 @@ import {
   X
 } from 'lucide-react';
 import jsPDF from 'jspdf';
+import { sharePdfBillOnWhatsApp } from '../../lib/invoicePdf';
 import html2canvas from 'html2canvas';
 import { useBilling } from '../../context/BillingContext';
 import { EnhancedInvoice, InvoicePaymentRecord } from '../../types/billing';
@@ -111,10 +112,14 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({
   };
 
   // WhatsApp Share
-  const handleShareWhatsApp = () => {
-    const phone = invoice.customerDetails.phone?.replace(/\D/g, '') || '';
-    const text = `*${invoice.businessDetails.businessName} - Official GST Tax Invoice*%0A%0AHello *${invoice.customerDetails.name}*,%0AHere are your bill details for Invoice *%23${invoice.id}*:%0A- Date: ${new Date(invoice.invoiceDate).toLocaleDateString('en-IN')}%0A- Taxable Value: ₹${invoice.totalTaxable.toFixed(2)}%0A- GST Output: ₹${invoice.totalTax.toFixed(2)}%0A- Grand Total: *₹${invoice.grandTotal.toFixed(2)}*%0A- Balance Due: *₹${invoice.balanceDue.toFixed(2)}*%0A- Payment Status: *${invoice.paymentStatus.toUpperCase()}*%0A%0AThank you for choosing ${invoice.businessDetails.businessName}!`;
-    window.open(`https://wa.me/91${phone}?text=${text}`, '_blank');
+  const handleShareWhatsApp = async () => {
+    try {
+      const r = await sharePdfBillOnWhatsApp(invoice);
+      if (r === 'downloaded') alert('PDF downloaded. Add a customer phone number to open WhatsApp directly.');
+    } catch (e) {
+      console.error(e);
+      alert('Could not prepare the PDF bill.');
+    }
   };
 
   // Submit Payment
@@ -212,7 +217,7 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-colors shadow-xs"
           >
             <Send className="w-3.5 h-3.5" />
-            <span>WhatsApp</span>
+            <span>Send PDF on WhatsApp</span>
           </button>
 
           {!isCancelled && !isPaid && (

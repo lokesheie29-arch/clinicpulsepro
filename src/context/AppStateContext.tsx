@@ -128,7 +128,8 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             gstRate: Number(m.gst_rate),
             stock: Number(m.stock),
             expiryDate: m.expiry_date,
-            category: m.category
+            category: m.category,
+            schedule: (m.schedule || 'none') as Medicine['schedule']
           })));
         }
       } catch (err) {
@@ -186,7 +187,8 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       gst_rate: med.gstRate,
       stock: med.stock,
       expiry_date: med.expiryDate,
-      category: med.category
+      category: med.category,
+      schedule: med.schedule || 'none'
     }).then(({ error }) => {
       if (error) console.error('Failed to sync medicine to Supabase:', error.message);
     });
@@ -276,7 +278,8 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       gst_rate: med.gstRate,
       stock: med.stock,
       expiry_date: med.expiryDate,
-      category: med.category
+      category: med.category,
+      schedule: med.schedule || 'none'
     }))).then();
   };
 

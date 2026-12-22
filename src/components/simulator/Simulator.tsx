@@ -12,7 +12,6 @@ import {
   PlusCircle
 } from 'lucide-react';
 import { OpdConsultation } from './OpdConsultation';
-import { InvoiceHub } from './InvoiceHub';
 import { PharmacyInventory } from './PharmacyInventory';
 import { Analytics } from './Analytics';
 import { LabDiagnostics } from './LabDiagnostics';
@@ -36,11 +35,11 @@ export const Simulator = () => {
   // Sync default tab when orgType switches
   useEffect(() => {
     if (!showAllModules) {
-      if (orgType === 'laboratory' && !['lab', 'billing_gst', 'invoice', 'analytics', 'procurement'].includes(activeTab)) {
+      if (orgType === 'laboratory' && !['lab', 'billing_gst', 'analytics', 'procurement'].includes(activeTab)) {
         setActiveTab('lab');
-      } else if (orgType === 'pharmacy' && !['opd', 'pharmacy', 'billing_gst', 'invoice', 'analytics', 'procurement'].includes(activeTab)) {
+      } else if (orgType === 'pharmacy' && !['opd', 'pharmacy', 'billing_gst', 'analytics', 'procurement'].includes(activeTab)) {
         setActiveTab('opd');
-      } else if (orgType === 'hospital' && !['opd', 'lab', 'billing_gst', 'invoice', 'pharmacy', 'analytics', 'procurement'].includes(activeTab)) {
+      } else if (orgType === 'hospital' && !['opd', 'lab', 'billing_gst', 'pharmacy', 'analytics', 'procurement'].includes(activeTab)) {
         setActiveTab('opd');
       }
     }
@@ -55,8 +54,7 @@ export const Simulator = () => {
     switch (activeTab) {
       case 'opd': return <OpdConsultation onComplete={handleInvoiceGenerated} />;
       case 'lab': return <LabDiagnostics onSwitchTab={setActiveTab} />;
-      case 'billing_gst': return <BillingHub />;
-      case 'invoice': return <InvoiceHub selectedInvoiceId={selectedInvoiceId} onNewBill={() => setActiveTab('opd')} />;
+      case 'billing_gst': return <BillingHub onNewBill={() => setActiveTab(orgType === 'laboratory' ? 'lab' : 'opd')} showInvoiceId={selectedInvoiceId} />;
       case 'pharmacy': return <PharmacyInventory onNewBill={() => setActiveTab('opd')} />;
       case 'analytics': return <Analytics />;
       case 'procurement': return <ProcurementHub />;
@@ -70,8 +68,7 @@ export const Simulator = () => {
       return [
         { id: 'opd', label: '1. OPD Studio', icon: <Stethoscope className="h-5 w-5" /> },
         { id: 'lab', label: '2. Lab & Diagnostics', icon: <Microscope className="h-5 w-5" /> },
-        { id: 'billing_gst', label: '3. Billing & GST Hub', icon: <Receipt className="h-5 w-5 text-indigo-600" /> },
-        { id: 'invoice', label: '4. WhatsApp Bills', icon: <Receipt className="h-5 w-5" /> },
+        { id: 'billing_gst', label: '3. Bills, GST & Dues', icon: <Receipt className="h-5 w-5 text-indigo-600" /> },
         { id: 'pharmacy', label: '5. FEFO Pharmacy', icon: <Pill className="h-5 w-5" /> },
         { id: 'analytics', label: '6. Financial Analytics', icon: <BarChart3 className="h-5 w-5" /> },
         { id: 'procurement', label: '7. Purchase & Procurement', icon: <ShoppingCart className="h-5 w-5" /> },
@@ -81,8 +78,7 @@ export const Simulator = () => {
     if (orgType === 'laboratory') {
       return [
         { id: 'lab', label: '1. Lab & Diagnostics', icon: <Microscope className="h-5 w-5" /> },
-        { id: 'billing_gst', label: '2. Billing & GST Hub', icon: <Receipt className="h-5 w-5 text-indigo-600" /> },
-        { id: 'invoice', label: '3. Lab WhatsApp Bills', icon: <Receipt className="h-5 w-5" /> },
+        { id: 'billing_gst', label: '2. Bills, GST & Dues', icon: <Receipt className="h-5 w-5 text-indigo-600" /> },
         { id: 'analytics', label: '4. Financial Analytics', icon: <BarChart3 className="h-5 w-5" /> },
         { id: 'procurement', label: '5. Purchase & Procurement', icon: <ShoppingCart className="h-5 w-5" /> },
       ];
@@ -90,10 +86,9 @@ export const Simulator = () => {
 
     if (orgType === 'pharmacy') {
       return [
-        { id: 'opd', label: '1. Generate New Bill', icon: <PlusCircle className="h-5 w-5" /> },
+        { id: 'opd', label: '1. New Bill', icon: <PlusCircle className="h-5 w-5" /> },
         { id: 'pharmacy', label: '2. FEFO Pharmacy Inventory', icon: <Pill className="h-5 w-5" /> },
-        { id: 'billing_gst', label: '3. Billing & GST Hub', icon: <Receipt className="h-5 w-5 text-indigo-600" /> },
-        { id: 'invoice', label: '4. Medicine Bills & WhatsApp', icon: <Receipt className="h-5 w-5" /> },
+        { id: 'billing_gst', label: '3. Bills, GST & Dues', icon: <Receipt className="h-5 w-5 text-indigo-600" /> },
         { id: 'analytics', label: '5. Financial Analytics', icon: <BarChart3 className="h-5 w-5" /> },
         { id: 'procurement', label: '6. Purchase & Procurement', icon: <ShoppingCart className="h-5 w-5" /> },
       ];
@@ -103,8 +98,7 @@ export const Simulator = () => {
     return [
       { id: 'opd', label: '1. OPD Studio', icon: <Stethoscope className="h-5 w-5" /> },
       { id: 'lab', label: '2. Lab & Diagnostics', icon: <Microscope className="h-5 w-5" /> },
-      { id: 'billing_gst', label: '3. Billing & GST Hub', icon: <Receipt className="h-5 w-5 text-indigo-600" /> },
-      { id: 'invoice', label: '4. WhatsApp Bills', icon: <Receipt className="h-5 w-5" /> },
+      { id: 'billing_gst', label: '3. Bills, GST & Dues', icon: <Receipt className="h-5 w-5 text-indigo-600" /> },
       { id: 'pharmacy', label: '5. FEFO Pharmacy', icon: <Pill className="h-5 w-5" /> },
       { id: 'analytics', label: '6. Financial Analytics', icon: <BarChart3 className="h-5 w-5" /> },
       { id: 'procurement', label: '7. Purchase & Procurement', icon: <ShoppingCart className="h-5 w-5" /> },
@@ -148,7 +142,7 @@ export const Simulator = () => {
               <span>{orgMeta.title}</span>
             </span>
             <span className="text-xs text-slate-400">
-              {showAllModules ? '(All Modules View - 7 Modules)' : `(${visibleTabs.length} Tailored Modules)`}
+              {showAllModules ? '(All Modules View - 6 Modules)' : `(${visibleTabs.length} Tailored Modules)`}
             </span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-bold text-navy-900">Live Healthcare ERP Simulator</h2>
@@ -164,7 +158,7 @@ export const Simulator = () => {
             title="Toggle between organization-specific modules and the full ERP suite"
           >
             <SlidersHorizontal className="h-3.5 w-3.5 text-teal-600" />
-            <span>{showAllModules ? 'Filter by Org Type' : 'Show All Modules (7)'}</span>
+            <span>{showAllModules ? 'Filter by Org Type' : 'Show All Modules (6)'}</span>
           </button>
 
           <button 
@@ -180,14 +174,14 @@ export const Simulator = () => {
       <div className="bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-200 print:border-none print:shadow-none print:rounded-none w-full">
         <div className="flex flex-col md:flex-row min-w-0">
           <div className="flex flex-col md:w-56 lg:w-64 shrink-0 border-b md:border-b-0 md:border-r border-slate-200 bg-slate-50/50 print:hidden divide-y divide-slate-200">
-            {visibleTabs.map(tab => (
+            {visibleTabs.map((tab, idx) => (
               <TabButton
                 key={tab.id}
                 id={tab.id}
                 active={activeTab}
                 setActive={setActiveTab}
                 icon={tab.icon}
-                label={tab.label}
+                label={`${idx + 1}. ${tab.label.replace(/^\d+\.\s*/, '')}`}
               />
             ))}
           </div>

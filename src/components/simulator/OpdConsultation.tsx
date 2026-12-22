@@ -18,12 +18,19 @@ import {
 } from 'lucide-react';
 import { useAppState } from '../../context/AppStateContext';
 import { doctors } from '../../data/mockData';
-import { PrescriptionItem, PatientDetails, Invoice } from '../../types';
-import { getBillShareUrl } from '../../lib/invoiceShare';
+import { PrescriptionItem, PatientDetails } from '../../types';
+import { useBilling } from '../../context/BillingContext';
+import { buildCounterBillItems } from '../../lib/counterBill';
+import { calculateInvoiceSummary } from '../../lib/gstEngine';
+import { sharePdfBillOnWhatsApp } from '../../lib/invoicePdf';
 import { v4 as uuidv4 } from 'uuid';
 
-export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string, patientPhone?: string, total?: number, billId?: string) => void }) => {
-  const { medicines, addInvoice, updateMedicineStock, orgType } = useAppState();
+export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string) => void }) => {
+  const { medicines, orgType } = useAppState();
+  const { createInvoice, taxProfile } = useBilling();
+  const [payMode, setPayMode] = useState<'cash' | 'upi' | 'card' | 'due'>('cash');
+  const [patientAddress, setPatientAddress] = useState('');
+  const [isSending, setIsSending] = useState(false);
   const isPharmacy = orgType === 'pharmacy';
 
   const [patient, setPatient] = useState<PatientDetails>({
@@ -129,106 +136,81 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
     return doctors.find(d => d.id === doctorId);
   }, [doctorId]);
 
-  const handleFinalize = () => {
-    // 1. Validate Patient Info
+  const handleFinalize = async () => {
+    if (isSending) return;
     if (!patient.name.trim()) {
       alert('Please enter Customer / Patient Full Name.');
       return;
     }
-
-    if (!patient.phone.trim()) {
-      alert('Please enter Customer WhatsApp Phone Number for sending bill & payment receipt.');
+    if (patient.phone.replace(/\D/g, '').length < 10) {
+      alert('Please enter the 10-digit WhatsApp number to send the PDF bill to.');
       return;
     }
-
-    // 2. Validate Prescribed By Doctor (as requested)
     if (!doctorId) {
       setDoctorValidationError(true);
       alert('Please select the Prescribing Doctor from the list before generating the bill.');
       return;
     }
-
     if (doctorId === 'doc-other' && !customDoctorName.trim()) {
       setDoctorValidationError(true);
       alert('Please enter the name of the external Prescribing Doctor.');
       return;
     }
-
     setDoctorValidationError(false);
-
-    // 3. Validate Medicines
     if (prescriptions.length === 0) {
       alert('Please add at least one medicine to generate the bill.');
       return;
     }
 
-    // Compute Doctor Display Name for Bill
     let effectiveDoctorName = 'Direct / OTC';
     if (doctorId === 'doc-other') {
-      effectiveDoctorName = customDoctorRegNo.trim() 
-        ? `${customDoctorName.trim()} (${customDoctorRegNo.trim()})` 
+      effectiveDoctorName = customDoctorRegNo.trim()
+        ? `${customDoctorName.trim()} (${customDoctorRegNo.trim()})`
         : customDoctorName.trim();
     } else if (selectedDoctorObj) {
-      effectiveDoctorName = selectedDoctorObj.name + 
+      effectiveDoctorName = selectedDoctorObj.name +
         (selectedDoctorObj.regNo && selectedDoctorObj.regNo !== 'N/A' ? ` (${selectedDoctorObj.regNo})` : '');
     }
 
     const effectiveFee = isPharmacy ? 0 : consultationFee;
-    const grossMedicineTotal = prescriptions.reduce((acc, p) => acc + (p.quantity * p.pricePerUnit), 0);
-    const totalDiscount = prescriptions.reduce((acc, p) => acc + (p.discountAmount || 0), 0);
-    const subTotal = effectiveFee + (grossMedicineTotal - totalDiscount);
+    const items = buildCounterBillItems(prescriptions, effectiveFee);
+    const grandTotal = calculateInvoiceSummary(items, taxProfile.enableRoundOff).grandTotal;
 
-    let cgst = effectiveFee * 0.09;
-    let sgst = effectiveFee * 0.09;
-
-    prescriptions.forEach(p => {
-      const tax = (p.totalPrice * p.gstRate) / 100;
-      cgst += tax / 2;
-      sgst += tax / 2;
-    });
-
-    const totalAmount = subTotal + cgst + sgst;
-    const billId = `INV-${Math.floor(1000 + Math.random() * 9000)}`;
-
-    const invoice: Invoice = {
-      id: billId,
-      patient: {
-        ...patient,
-        complaints: rxSlipNumber ? `Rx Ref: ${rxSlipNumber}${patient.complaints ? ` | ${patient.complaints}` : ''}` : patient.complaints
-      },
-      doctorId,
-      prescribedByDoctorName: effectiveDoctorName,
-      consultationFee: effectiveFee,
-      prescriptionItems: prescriptions,
-      subTotal,
-      totalDiscount,
-      cgst,
-      sgst,
-      totalAmount,
-      date: new Date().toISOString(),
-      paymentStatus: 'Pending'
-    };
-
-    addInvoice(invoice);
-
-    // Deduct stock from inventory
-    prescriptions.forEach(p => {
-      updateMedicineStock(p.medicineId, p.quantity);
-    });
-
-    // Auto-dispatch WhatsApp payment link to patient's phone
-    const cleanPhone = patient.phone.replace(/\D/g, '');
-    const vpa = "clinicpulse@upi";
-    const upiString = `upi://pay?pa=${vpa}&pn=ClinicPulse&am=${totalAmount.toFixed(2)}&cu=INR&tn=Invoice-${billId}`;
-    const medSummary = prescriptions.map(p => `• ${p.medicineName} (${p.quantity} qty)`).join('%0A');
-    const billLink = getBillShareUrl(invoice, isPharmacy ? 'Medical Store & Pharmacy' : 'ClinicPulse Hospital');
-    const waText = `*${isPharmacy ? 'Pharmacy Tax Invoice' : 'Medical Tax Invoice'} %26 Payment Link - Bill %23${billId}*%0A%0AHello *${patient.name}*,%0AYour medicine bill has been generated at ClinicPulse Pro.%0A%0A*Bill No:* ${billId}%0A*Prescribed By:* ${effectiveDoctorName}%0A*Amount Due:* ₹${totalAmount.toFixed(2)}%0A*Payment Link (Instant UPI):*%0A${encodeURIComponent(upiString)}%0A%0A📄 *View & Download Bill Online:*%0A${encodeURIComponent(billLink)}%0A%0A*Medicines Dispensed:*%0A${medSummary}%0A%0APlease pay using the UPI link above. Once confirmed, your official PDF bill will be generated and saved!%0A%0A*** WISH YOU A SPEEDY RECOVERY ***`;
-
-    if (cleanPhone) {
-      window.open(`https://wa.me/91${cleanPhone}?text=${waText}`, '_blank');
+    setIsSending(true);
+    try {
+      const paidNow = payMode === 'due' ? 0 : grandTotal;
+      // Saves one GST invoice, deducts stock, appears in GST reports / credit notes.
+      const finalInvoice = await createInvoice({
+        customerDetails: {
+          name: patient.name.trim(),
+          type: 'b2c_patient',
+          phone: patient.phone,
+          address: patientAddress.trim() || undefined,
+          state: taxProfile.state,
+          stateCode: taxProfile.stateCode,
+          doctorName: effectiveDoctorName,
+          prescriptionId: rxSlipNumber.trim() || undefined
+        },
+        items,
+        invoiceStatus: 'issued',
+        amountPaid: paidNow,
+        payments: paidNow > 0 ? [{
+          id: `PAY-${Date.now()}`,
+          invoiceId: '',
+          amount: paidNow,
+          paymentMethod: payMode as 'cash' | 'upi' | 'card',
+          transactionRef: payMode === 'cash' ? 'CASH' : `${payMode.toUpperCase()}-${Date.now()}`,
+          paymentDate: new Date().toISOString()
+        }] : [],
+        notes: rxSlipNumber ? `Rx Ref: ${rxSlipNumber}` : undefined
+      });
+      await sharePdfBillOnWhatsApp(finalInvoice);
+      onComplete(finalInvoice.id);
+    } catch (err: any) {
+      alert(err?.message || 'Could not create the bill.');
+    } finally {
+      setIsSending(false);
     }
-
-    onComplete(invoice.id, patient.phone, totalAmount, billId);
   };
 
   return (
@@ -250,7 +232,7 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
             </div>
             <p className="text-xs text-slate-300 mt-0.5">
               {isPharmacy 
-                ? 'Generate patient pharmacy bills, verify prescribing doctor, auto-deduct stock & dispatch WhatsApp links' 
+                ? 'Make a GST bill, verify the prescribing doctor, auto-deduct stock and send the PDF bill on WhatsApp' 
                 : 'Enter patient clinical diagnosis, select consulting doctor, prescribe medicines & generate tax invoice'}
             </p>
           </div>
@@ -309,7 +291,7 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
                   />
                 </div>
                 <span className="text-[10px] text-slate-400 mt-1 block">
-                  Bill PDF and instant UPI payment link will be sent to this WhatsApp number.
+                  The PDF bill is sent to this WhatsApp number.
                 </span>
               </div>
 
@@ -718,16 +700,36 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
               </div>
             )}
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Payment received at counter</label>
+                <select value={payMode} onChange={e => setPayMode(e.target.value as any)}
+                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none font-medium">
+                  <option value="cash">Cash</option>
+                  <option value="upi">UPI (customer paid at counter)</option>
+                  <option value="card">Card</option>
+                  <option value="due">Pay later (add to customer dues)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Customer address (needed for Schedule H1 drugs)</label>
+                <input type="text" value={patientAddress} onChange={e => setPatientAddress(e.target.value)}
+                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none font-medium"
+                  placeholder="Optional" />
+              </div>
+            </div>
+
             {/* Final Action Button */}
             <div className="pt-2 flex justify-end">
               <button
                 type="button"
                 onClick={handleFinalize}
+                disabled={isSending}
                 className="bg-gradient-to-r from-teal-600 via-teal-700 to-navy-900 hover:from-teal-700 hover:to-navy-800 text-white px-6 py-3 rounded-xl font-bold text-xs flex items-center gap-2 transition-all shadow-md group"
               >
                 <Smartphone className="w-4 h-4 text-teal-300" />
                 <span>
-                  {isPharmacy ? 'Generate Pharmacy Bill & Send WhatsApp Payment Link' : 'Generate Bill & Send WhatsApp Payment Link'}
+                  {isSending ? 'Preparing bill…' : isPharmacy ? 'Generate Pharmacy Bill & Send PDF Bill to Customer WhatsApp' : 'Generate Bill & Send PDF Bill to Patient WhatsApp'}
                 </span>
                 <ArrowRight className="w-4 h-4 text-teal-300 group-hover:translate-x-1 transition-transform" />
               </button>

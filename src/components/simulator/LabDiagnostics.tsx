@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { Microscope, Search, Plus, Trash2, ArrowRight, CheckCircle, Share2, Mail, FileText } from 'lucide-react';
 import { useAppState } from '../../context/AppStateContext';
-import { LabTest, LabTestOrder, LabReport, PatientDetails, Invoice } from '../../types';
+import { LabTest, LabTestOrder, LabReport, PatientDetails } from '../../types';
 import { v4 as uuidv4 } from 'uuid';
 import { useUser } from '@clerk/react';
+import { useBilling } from '../../context/BillingContext';
+import { calculateLineGst } from '../../lib/gstEngine';
 
 export const LabDiagnostics = ({ onSwitchTab }: { onSwitchTab: (tab: string) => void }) => {
-  const { labTests, labReports, addLabReport, addInvoice, updateLabReport } = useAppState();
+  const { labTests, labReports, addLabReport, updateLabReport } = useAppState();
+  const { createInvoice, taxProfile } = useBilling();
   const { user } = useUser();
 
   const labFacilityName =
@@ -68,23 +71,39 @@ export const LabDiagnostics = ({ onSwitchTab }: { onSwitchTab: (tab: string) => 
       status: 'Pending'
     };
 
-    const newInvoice: Invoice = {
-      id: `INV-LAB-${Math.floor(1000 + Math.random() * 9000)}`,
-      patient,
-      doctorId: 'doc-1',
-      consultationFee: 0,
-      prescriptionItems: [],
-      labItems: orderedTests,
-      subTotal: totalCost,
-      cgst: 0,
-      sgst: 0,
-      totalAmount: totalCost,
-      date: new Date().toISOString(),
-      paymentStatus: 'Pending'
-    };
-
     addLabReport(newReport);
-    addInvoice(newInvoice);
+    const labItems = orderedTests.map((t, i) => {
+      const c = calculateLineGst({
+        unitPrice: t.price, quantity: 1, discountAmount: 0, gstRate: 0,
+        isInterState: false, priceType: 'exclusive', treatment: 'exempt'
+      });
+      return {
+        id: `item-lab-${Date.now()}-${i}`,
+        name: t.testName,
+        category: 'lab_test' as const,
+        hsnSacCode: '999316',
+        quantity: 1,
+        unit: 'Test',
+        unitPrice: t.price,
+        isExempt: true,
+        taxTreatment: 'exempt' as const,
+        labTestId: t.testId,
+        ...c
+      };
+    });
+    createInvoice({
+      customerDetails: {
+        name: patient.name.trim(),
+        type: 'b2c_patient',
+        phone: patient.phone,
+        state: taxProfile.state,
+        stateCode: taxProfile.stateCode,
+        labOrderId: newReport.id
+      },
+      items: labItems,
+      invoiceStatus: 'issued',
+      amountPaid: 0
+    }).catch(err => alert(err?.message || 'Could not create the lab bill.'));
     
     // Reset form
     setPatient({ name: '', age: 0, gender: 'Male', phone: '', complaints: 'Lab Tests', bp: '', pulse: '', temp: '', spo2: '', weight: '' });

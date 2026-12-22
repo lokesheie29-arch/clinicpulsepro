@@ -14,25 +14,35 @@ import {
 import { useBilling } from '../../context/BillingContext';
 import { BillingDashboard } from './BillingDashboard';
 import { InvoiceList } from './InvoiceList';
-import { NewInvoiceView } from './NewInvoiceView';
 import { InvoiceDetailView } from './InvoiceDetailView';
 import { GstReportsHub } from './GstReportsHub';
 import { CreditNotesManager } from './CreditNotesManager';
 import { TaxSettingsView } from './TaxSettingsView';
+import { CustomerDues } from './CustomerDues';
+import { ScheduleRegister } from './ScheduleRegister';
+import { useAppState } from '../../context/AppStateContext';
 import { EnhancedInvoice } from '../../types/billing';
 
 export type BillingTab = 
   | 'dashboard' 
   | 'invoices' 
-  | 'new_invoice' 
   | 'invoice_detail' 
   | 'reports' 
   | 'credit_notes' 
+  | 'dues'
+  | 'schedule' 
   | 'settings';
 
-export const BillingHub: React.FC = () => {
-  const { selectedInvoice, setSelectedInvoice, taxProfile } = useBilling();
-  const [activeTab, setActiveTab] = useState<BillingTab>('dashboard');
+export const BillingHub: React.FC<{ onNewBill: () => void; showInvoiceId?: string | null }> = ({ onNewBill, showInvoiceId }) => {
+  const { selectedInvoice, setSelectedInvoice, taxProfile, invoices } = useBilling();
+  const { orgType } = useAppState();
+  const showPharmacyTabs = orgType === 'pharmacy' || orgType === 'hospital';
+  const [activeTab, setActiveTab] = useState<BillingTab>(showInvoiceId ? 'invoice_detail' : 'dashboard');
+
+  React.useEffect(() => {
+    const inv = showInvoiceId ? invoices.find(i => i.id === showInvoiceId) : null;
+    if (inv) { setSelectedInvoice(inv); setActiveTab('invoice_detail'); }
+  }, [showInvoiceId]);
   const [creditNoteTargetInvoice, setCreditNoteTargetInvoice] = useState<EnhancedInvoice | null>(null);
 
   // Switch to invoice details view
@@ -45,12 +55,6 @@ export const BillingHub: React.FC = () => {
   const handleInitiateCreditNote = (invoice: EnhancedInvoice) => {
     setCreditNoteTargetInvoice(invoice);
     setActiveTab('credit_notes');
-  };
-
-  // After creating new invoice successfully
-  const handleInvoiceCreated = (invoice: EnhancedInvoice) => {
-    setSelectedInvoice(invoice);
-    setActiveTab('invoice_detail');
   };
 
   return (
@@ -80,13 +84,13 @@ export const BillingHub: React.FC = () => {
             </div>
 
             {/* Quick Action Button */}
-            {activeTab !== 'new_invoice' && (
+            {(
               <button
-                onClick={() => setActiveTab('new_invoice')}
+                onClick={onNewBill}
                 className="hidden sm:inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl shadow-sm transition-all"
               >
                 <PlusCircle className="w-4 h-4" />
-                <span>New Invoice</span>
+                <span>New Bill</span>
               </button>
             )}
           </div>
@@ -117,17 +121,22 @@ export const BillingHub: React.FC = () => {
               <span>Invoices & Sales</span>
             </button>
 
-            <button
-              onClick={() => setActiveTab('new_invoice')}
-              className={`flex items-center gap-2 px-3 py-2 rounded-lg font-semibold whitespace-nowrap transition-colors ${
-                activeTab === 'new_invoice'
-                  ? 'bg-indigo-50 text-indigo-700'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-              }`}
-            >
-              <PlusCircle className="w-4 h-4" />
-              <span>Create Invoice</span>
-            </button>
+            {showPharmacyTabs && (
+              <>
+                <button
+                  onClick={() => setActiveTab('dues')}
+                  className={`flex items-center gap-2 px-3 py-2 rounded-lg font-semibold whitespace-nowrap transition-colors ${activeTab === 'dues' ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'}`}
+                >
+                  <span>Customer Dues</span>
+                </button>
+                <button
+                  onClick={() => setActiveTab('schedule')}
+                  className={`flex items-center gap-2 px-3 py-2 rounded-lg font-semibold whitespace-nowrap transition-colors ${activeTab === 'schedule' ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'}`}
+                >
+                  <span>Schedule H/H1 Register</span>
+                </button>
+              </>
+            )}
 
             <button
               onClick={() => setActiveTab('reports')}
@@ -153,7 +162,7 @@ export const BillingHub: React.FC = () => {
               }`}
             >
               <RotateCcw className="w-4 h-4" />
-              <span>Credit Notes</span>
+              <span>Sales Returns / Credit Notes</span>
             </button>
 
             <button
@@ -175,7 +184,7 @@ export const BillingHub: React.FC = () => {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
         {activeTab === 'dashboard' && (
           <BillingDashboard
-            onNewInvoice={() => setActiveTab('new_invoice')}
+            onNewInvoice={onNewBill}
             onViewReports={() => setActiveTab('reports')}
             onViewCreditNotes={() => setActiveTab('credit_notes')}
           />
@@ -184,15 +193,8 @@ export const BillingHub: React.FC = () => {
         {activeTab === 'invoices' && (
           <InvoiceList
             onSelectInvoice={handleSelectInvoice}
-            onNewInvoice={() => setActiveTab('new_invoice')}
+            onNewInvoice={onNewBill}
             onIssueCreditNote={handleInitiateCreditNote}
-          />
-        )}
-
-        {activeTab === 'new_invoice' && (
-          <NewInvoiceView
-            onBack={() => setActiveTab('invoices')}
-            onSuccess={handleInvoiceCreated}
           />
         )}
 
@@ -215,6 +217,9 @@ export const BillingHub: React.FC = () => {
             </div>
           )
         )}
+
+        {activeTab === 'dues' && <CustomerDues onOpen={handleSelectInvoice} />}
+        {activeTab === 'schedule' && <ScheduleRegister />}
 
         {activeTab === 'reports' && (
           <GstReportsHub />
