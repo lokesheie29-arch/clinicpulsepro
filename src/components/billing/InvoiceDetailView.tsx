@@ -115,6 +115,7 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({
   const handleShareWhatsApp = async () => {
     try {
       const r = await sharePdfBillOnWhatsApp(invoice);
+      if (r === 'downloaded_chat_opened') alert('PDF saved. In the WhatsApp chat that opened, click the paperclip, choose Document, select the PDF, then Send.');
       if (r === 'downloaded') alert('PDF downloaded. Add a customer phone number to open WhatsApp directly.');
     } catch (e) {
       console.error(e);
