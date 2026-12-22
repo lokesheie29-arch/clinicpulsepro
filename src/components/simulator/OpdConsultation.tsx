@@ -22,7 +22,7 @@ import { PrescriptionItem, PatientDetails } from '../../types';
 import { useBilling } from '../../context/BillingContext';
 import { buildCounterBillItems } from '../../lib/counterBill';
 import { calculateInvoiceSummary } from '../../lib/gstEngine';
-import { sharePdfBillOnWhatsApp } from '../../lib/invoicePdf';
+import { sharePdfBillOnWhatsApp, lastAutoSendError } from '../../lib/invoicePdf';
 import { v4 as uuidv4 } from 'uuid';
 
 export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string) => void }) => {
@@ -206,8 +206,10 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
         notes: rxSlipNumber ? `Rx Ref: ${rxSlipNumber}` : undefined
       });
       const sent = await sharePdfBillOnWhatsApp(finalInvoice);
-      if (sent === 'downloaded_chat_opened') {
-        alert('Bill saved. The customer\'s WhatsApp chat is open: click the paperclip, choose Document, select the PDF just downloaded (' + finalInvoice.id + '), then press Send.');
+      if (sent === 'sent_automatically') {
+        alert('PDF bill sent to the customer on WhatsApp.');
+      } else if (sent === 'downloaded_chat_opened') {
+        alert((lastAutoSendError ? 'Automatic sending failed (' + lastAutoSendError + '), so: ' : '') + 'Bill saved. The customer\'s WhatsApp chat is open: click the paperclip, choose Document, select the PDF just downloaded (' + finalInvoice.id + '), then press Send.');
       }
       onComplete(finalInvoice.id);
     } catch (err: any) {

@@ -19,6 +19,7 @@ import { GstReportsHub } from './GstReportsHub';
 import { CreditNotesManager } from './CreditNotesManager';
 import { TaxSettingsView } from './TaxSettingsView';
 import { CustomerDues } from './CustomerDues';
+import { WhatsAppSetup } from './WhatsAppSetup';
 import { ScheduleRegister } from './ScheduleRegister';
 import { useAppState } from '../../context/AppStateContext';
 import { EnhancedInvoice } from '../../types/billing';
@@ -30,6 +31,7 @@ export type BillingTab =
   | 'reports' 
   | 'credit_notes' 
   | 'dues'
+  | 'whatsapp'
   | 'schedule' 
   | 'settings';
 
@@ -139,6 +141,12 @@ export const BillingHub: React.FC<{ onNewBill: () => void; showInvoiceId?: strin
             )}
 
             <button
+              onClick={() => setActiveTab('whatsapp')}
+              className={`flex items-center gap-2 px-3 py-2 rounded-lg font-semibold whitespace-nowrap transition-colors ${activeTab === 'whatsapp' ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'}`}
+            >
+              <span>WhatsApp Auto-Send</span>
+            </button>
+            <button
               onClick={() => setActiveTab('reports')}
               className={`flex items-center gap-2 px-3 py-2 rounded-lg font-semibold whitespace-nowrap transition-colors ${
                 activeTab === 'reports'
@@ -220,6 +228,7 @@ export const BillingHub: React.FC<{ onNewBill: () => void; showInvoiceId?: strin
 
         {activeTab === 'dues' && <CustomerDues onOpen={handleSelectInvoice} />}
         {activeTab === 'schedule' && <ScheduleRegister />}
+        {activeTab === 'whatsapp' && <WhatsAppSetup />}
 
         {activeTab === 'reports' && (
           <GstReportsHub />

@@ -1,6 +1,7 @@
 import jsPDF from 'jspdf';
 import { EnhancedInvoice } from '../types/billing';
 import { numberToIndianWords } from './gstEngine';
+import { getWhatsAppStatus, sendBillAutomatically } from './whatsappAuto';
 
 const inr = (n: number) => `Rs ${n.toFixed(2)}`;
 
@@ -132,7 +133,9 @@ export const whatsappMessage = (inv: EnhancedInvoice) =>
   `Your bill ${inv.id} for Rs ${inv.grandTotal.toFixed(2)} PDF is attached below.` +
   (inv.balanceDue > 0 ? ` Balance due: Rs ${inv.balanceDue.toFixed(2)}.` : '');
 
-export type PdfShareResult = 'shared' | 'downloaded_chat_opened' | 'downloaded' | 'cancelled';
+export let lastAutoSendError = '';
+
+export type PdfShareResult = 'sent_automatically' | 'shared' | 'downloaded_chat_opened' | 'downloaded' | 'cancelled';
 
 /**
  * Send the PDF bill to the customer's WhatsApp.
@@ -146,6 +149,25 @@ export const sharePdfBillOnWhatsApp = async (inv: EnhancedInvoice): Promise<PdfS
   const name = invoicePdfFileName(inv);
   const text = whatsappMessage(inv);
   const phone = (inv.customerDetails.phone || '').replace(/\D/g, '');
+
+  // Automatic sending when the facility has connected the WhatsApp Business API.
+  if (phone.length >= 10 && (await getWhatsAppStatus()).connected) {
+    try {
+      const dataUri = pdf.output('datauristring');
+      await sendBillAutomatically({
+        phone,
+        customerName: inv.customerDetails.name,
+        billNo: inv.id,
+        amount: inv.grandTotal.toFixed(2),
+        filename: name,
+        pdfBase64: dataUri.slice(dataUri.indexOf('base64,') + 7)
+      });
+      return 'sent_automatically';
+    } catch (e: any) {
+      console.error('Automatic WhatsApp send failed, using manual flow:', e);
+      lastAutoSendError = e?.message || 'Automatic send failed';
+    }
+  }
 
   if (phone.length >= 10) {
     pdf.save(name);
