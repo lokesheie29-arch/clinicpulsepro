@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useUser } from '@clerk/react';
 import {
   Building2,
@@ -26,6 +26,10 @@ import {
   Pill
 } from 'lucide-react';
 import { useAppState } from '../context/AppStateContext';
+import { useBilling } from '../context/BillingContext';
+import { BusinessDetailsForm } from './profile/BusinessDetailsForm';
+import { BusinessTaxProfile } from '../types/billing';
+import { loadBusinessProfile, saveBusinessProfile, StaffMember as SavedStaff } from '../lib/businessProfile';
 import { useSubscription } from '../context/SubscriptionContext';
 import { LabTest, LabSubTest, OrgType } from '../types';
 
@@ -62,46 +66,22 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
   const [firstName, setFirstName] = useState(user?.firstName || '');
   const [lastName, setLastName] = useState(user?.lastName || '');
   const [phone, setPhone] = useState((user?.unsafeMetadata?.phone as string) || '');
-  const [roleTitle, setRoleTitle] = useState((user?.unsafeMetadata?.roleTitle as string) || 'Chief Medical Officer / Admin');
+  const [roleTitle, setRoleTitle] = useState((user?.unsafeMetadata?.roleTitle as string) || 'Owner');
   const [regNumber, setRegNumber] = useState((user?.unsafeMetadata?.regNumber as string) || '');
 
-  // Hospital / Clinic & GST Info
-  const [clinicName, setClinicName] = useState((user?.unsafeMetadata?.clinicName as string) || 'ClinicPulse Pro Multispeciality Hospital');
-  const [gstNumber, setGstNumber] = useState((user?.unsafeMetadata?.gstNumber as string) || '33ABCDE1234F1Z5');
-  const [clinicAddress, setClinicAddress] = useState(
-    (user?.unsafeMetadata?.clinicAddress as string) || 'No.29, Kamarajar Street, Pallavan Nagar, TNHB, Kancheepuram, Tamil Nadu. 631501'
-  );
-  const [hospitalPhone, setHospitalPhone] = useState((user?.unsafeMetadata?.hospitalPhone as string) || '+91 7200124136');
-  const [hospitalEmail, setHospitalEmail] = useState((user?.unsafeMetadata?.hospitalEmail as string) || 'contact@clinicpulsepro.com');
+  // Business details (printed on bills) live in the billing profile and are saved to the database.
+  const { taxProfile, updateTaxProfile } = useBilling();
+  const [draft, setDraft] = useState<BusinessTaxProfile>(taxProfile);
 
-  // Staff Management
-  const initialStaff: StaffMember[] = (user?.unsafeMetadata?.staffList as StaffMember[]) || [
-    { id: 'st-1', name: 'Dr. Priya Sharma', role: 'General Physician', email: 'priya@clinicpulse.com', phone: '9876543210', staffId: 'DOC-101' },
-    { id: 'st-2', name: 'Ramesh Kumar', role: 'Senior Pharmacist', email: 'ramesh@clinicpulse.com', phone: '9876543211', staffId: 'PH-202' },
-    { id: 'st-3', name: 'Anitha Raj', role: 'Lab Technician', email: 'anitha@clinicpulse.com', phone: '9876543212', staffId: 'LAB-303' }
-  ];
-  const [staffList, setStaffList] = useState<StaffMember[]>(initialStaff);
+  // Staff list (saved in the database together with the business details)
+  const [staffList, setStaffList] = useState<StaffMember[]>([]);
 
   // New Staff Input Form
   const [newStaffName, setNewStaffName] = useState('');
-  const [newStaffRole, setNewStaffRole] = useState('Doctor');
+  const [newStaffRole, setNewStaffRole] = useState(profileOrgType === 'pharmacy' ? 'Pharmacist' : profileOrgType === 'laboratory' ? 'Lab Technician' : 'Doctor');
   const [newStaffEmail, setNewStaffEmail] = useState('');
   const [newStaffPhone, setNewStaffPhone] = useState('');
   const [newStaffId, setNewStaffId] = useState('');
-
-  // ── LAB FACILITIES & TESTS STATE ──
-  const [labFacilityName, setLabFacilityName] = useState(
-    (user?.unsafeMetadata?.labFacilityName as string) || 'ClinicPulse Advanced Diagnostic & Pathology Lab'
-  );
-  const [labNablLicense, setLabNablLicense] = useState(
-    (user?.unsafeMetadata?.labNablLicense as string) || 'NABL-MC-2024-918'
-  );
-  const [labInCharge, setLabInCharge] = useState(
-    (user?.unsafeMetadata?.labInCharge as string) || 'Dr. K. Senthil, MD (Pathology)'
-  );
-  const [labWorkingHours, setLabWorkingHours] = useState(
-    (user?.unsafeMetadata?.labWorkingHours as string) || '7:00 AM - 9:00 PM (All Days)'
-  );
 
   // Add / Edit Lab Test in Catalog
   const [isEditingTest, setIsEditingTest] = useState(false);
@@ -120,10 +100,21 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
 
-  // ── OTP VERIFICATION STATES ──
-  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
-  const [enteredOtp, setEnteredOtp] = useState('');
-  const [generatedOtp, setGeneratedOtp] = useState('');
+  // Load the saved details and staff each time the screen opens.
+  useEffect(() => {
+    if (!isOpen) return;
+    setDraft(taxProfile);
+    setError('');
+    loadBusinessProfile()
+      .then(r => {
+        if (r) setStaffList(r.staff as StaffMember[]);
+        else {
+          const old = (user?.unsafeMetadata?.staffList as StaffMember[] | undefined) || [];
+          setStaffList(old.filter(x => !['st-1', 'st-2', 'st-3'].includes(x.id))); // never carry over the old demo staff
+        }
+      })
+      .catch(() => {});
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -223,81 +214,41 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
     setIsEditingTest(false);
   };
 
-  const handleInitiateVerification = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!clinicName.trim()) {
-      setError('Please provide a valid Hospital / Clinic name before saving.');
-      return;
-    }
-    setError('');
-    // Generate a 6-digit verification code
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-    setGeneratedOtp(code);
-    setEnteredOtp('');
-    setIsVerifyingOtp(true);
-  };
-
-  const handleResendOtp = () => {
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-    setGeneratedOtp(code);
-    setError('');
-  };
-
-  const handleConfirmOtpAndSave = async (e?: React.FormEvent) => {
+  const handleSave = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!user) return;
-
-    if (enteredOtp.trim() !== generatedOtp && enteredOtp.trim() !== '123456') {
-      setError('Invalid authentication code. Please check your SMS/Email code and enter the 6-digit PIN.');
+    if (!draft.businessName.trim()) {
+      setError('Please enter your business name before saving.');
+      setActiveTab('hospital');
       return;
     }
-
     setSaving(true);
     setError('');
     setSuccess(false);
-
     try {
+      await updateTaxProfile(draft); // database + browser copy + older screens
+      await saveBusinessProfile(user.id, { staff: staffList as SavedStaff[] });
       await user.update({
         firstName,
         lastName,
         unsafeMetadata: {
+          ...(user.unsafeMetadata || {}),
           phone,
           roleTitle,
           regNumber,
-          clinicName,
-          gstNumber,
-          clinicAddress,
-          hospitalPhone,
-          hospitalEmail,
-          staffList,
-          labFacilityName,
-          labNablLicense,
-          labInCharge,
-          labWorkingHours,
+          // The registered business type never changes from here.
           orgType: mySubscription?.orgTypeLocked ? mySubscription.orgType : profileOrgType
         }
       });
-
-      // Also persist to localStorage for instant client-side retrieval
-      localStorage.setItem('clinicpulse_clinic_name', clinicName);
-      localStorage.setItem('clinicpulse_clinic_gst', gstNumber);
-      localStorage.setItem('clinicpulse_clinic_address', clinicAddress);
-      localStorage.setItem('clinicpulse_clinic_phone', hospitalPhone);
-      localStorage.setItem('clinicpulse_clinic_email', hospitalEmail);
-      localStorage.setItem('clinicpulse_lab_facility', labFacilityName);
-      localStorage.setItem('clinicpulse_org_type', profileOrgType);
-      localStorage.setItem('clinicpulse_org_type_selected', 'true');
       setOrgType(profileOrgType);
-
-      setIsVerifyingOtp(false);
       setSuccess(true);
       setTimeout(() => {
         setSuccess(false);
         onClose();
       }, 1200);
     } catch (err: any) {
-      console.error('Failed to update hospital & staff profile:', err);
-      setError(err?.errors?.[0]?.message || 'Failed to save details. Please check your network and try again.');
+      console.error('Failed to save profile:', err);
+      setError(err?.errors?.[0]?.message || err?.message || 'Failed to save details. Please check your network and try again.');
     } finally {
       setSaving(false);
     }
@@ -321,17 +272,16 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
               <Building2 className="h-6 w-6" />
             </div>
             <div>
-              <h2 className="text-xl font-bold">Hospital, Staff & Lab Profile Management</h2>
+              <h2 className="text-xl font-bold">Business Profile</h2>
               <p className="text-teal-300 text-xs mt-0.5 flex items-center gap-1.5">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                <span>GST Tax Compliance • Medical Center Registration • Lab Diagnostics Catalog</span>
+                <span>Bill header • Licences • Staff</span>
               </p>
             </div>
           </div>
 
           {/* Navigation Tabs (Hidden during OTP step) */}
-          {!isVerifyingOtp ? (
-            <div className="flex space-x-2 mt-6 border-b border-white/10 pb-0 overflow-x-auto">
+                      <div className="flex space-x-2 mt-6 border-b border-white/10 pb-0 overflow-x-auto">
               <button
                 type="button"
                 onClick={() => setActiveTab('hospital')}
@@ -342,8 +292,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
                 }`}
               >
                 <Building className="h-3.5 w-3.5" />
-                <span>Hospital & GST Details</span>
+                <span>Business Details</span>
               </button>
+              {profileOrgType === 'laboratory' && (
               <button
                 type="button"
                 onClick={() => setActiveTab('lab')}
@@ -354,8 +305,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
                 }`}
               >
                 <Microscope className="h-3.5 w-3.5" />
-                <span>Lab Facilities & Tests ({labTests.length})</span>
+                <span>Lab Test Catalog ({labTests.length})</span>
               </button>
+              )}
               <button
                 type="button"
                 onClick={() => setActiveTab('staff')}
@@ -378,15 +330,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
                 }`}
               >
                 <User className="h-3.5 w-3.5" />
-                <span>Practitioner Info</span>
+                <span>Account Owner</span>
               </button>
             </div>
-          ) : (
-            <div className="mt-4 flex items-center gap-2 text-xs font-medium text-teal-300 bg-white/10 px-3.5 py-1.5 rounded-xl w-fit">
-              <KeyRound className="h-4 w-4 text-teal-400" />
-              <span>Step 2 of 2: Mobile SMS & Email Authentication</span>
-            </div>
-          )}
         </div>
 
         {/* Modal Content Scrollable Area */}
@@ -403,287 +349,14 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
             </div>
           )}
 
-          {isVerifyingOtp ? (
-            <div className="py-4 px-2 sm:px-8 max-w-lg mx-auto flex flex-col items-center text-center animate-in fade-in duration-200">
-              <div className="w-16 h-16 rounded-2xl bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-600 mb-4 shadow-sm">
-                <KeyRound className="h-8 w-8 text-teal-600 animate-pulse" />
-              </div>
-
-              <h3 className="text-xl font-bold text-slate-800">
-                Two-Step Security Verification
-              </h3>
-              <p className="text-xs text-slate-500 mt-2 leading-relaxed">
-                To safeguard clinical records and GST billing credentials, please enter the 6-digit authentication code dispatched to your registered contact channels:
-              </p>
-
-              {/* Delivery Channels */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full mt-5 text-left">
-                <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5 flex items-start gap-3">
-                  <Mail className="h-4 w-4 text-teal-600 shrink-0 mt-0.5" />
-                  <div className="overflow-hidden">
-                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Registered Email</p>
-                    <p className="text-xs font-bold text-slate-800 truncate" title={user?.primaryEmailAddress?.emailAddress || hospitalEmail}>
-                      {user?.primaryEmailAddress?.emailAddress || hospitalEmail}
-                    </p>
-                    <span className="inline-block mt-1 text-[10px] bg-emerald-100 text-emerald-800 font-semibold px-2 py-0.5 rounded-full">
-                      Code Dispatched ✓
-                    </span>
-                  </div>
-                </div>
-
-                <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5 flex items-start gap-3">
-                  <Smartphone className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" />
-                  <div className="overflow-hidden">
-                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Registered Phone</p>
-                    <p className="text-xs font-bold text-slate-800 truncate">
-                      {phone || hospitalPhone || '+91 7200124136'}
-                    </p>
-                    <span className="inline-block mt-1 text-[10px] bg-emerald-100 text-emerald-800 font-semibold px-2 py-0.5 rounded-full">
-                      SMS Dispatched ✓
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Simulation Sandbox Notice & Instant Autofill */}
-              <div className="mt-4 w-full bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-200 rounded-2xl p-3.5 flex items-center justify-between text-left">
-                <div>
-                  <p className="text-[11px] font-bold text-teal-900 flex items-center gap-1.5">
-                    <ShieldCheck className="h-3.5 w-3.5 text-teal-600" />
-                    <span>Live Verification Sandbox</span>
-                  </p>
-                  <p className="text-xs text-teal-800 font-mono mt-0.5">
-                    Your Authentication PIN: <strong className="text-teal-950 font-bold tracking-wider text-sm">{generatedOtp}</strong>
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setEnteredOtp(generatedOtp)}
-                  className="px-3 py-1.5 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-colors whitespace-nowrap"
-                >
-                  Auto-Fill
-                </button>
-              </div>
-
-              {/* Code Input Form */}
-              <form onSubmit={handleConfirmOtpAndSave} className="w-full mt-6 space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-2">
-                    Enter 6-Digit Verification Code
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={6}
-                    value={enteredOtp}
-                    onChange={(e) => setEnteredOtp(e.target.value.replace(/\D/g, ''))}
-                    placeholder="••••••"
-                    autoFocus
-                    className="w-full text-center tracking-[0.5em] font-mono text-2xl py-3 px-4 border-2 border-slate-300 rounded-2xl focus:border-teal-500 focus:ring-4 focus:ring-teal-100 outline-none transition-all placeholder:tracking-widest"
-                  />
-                </div>
-
-                <div className="flex items-center justify-between pt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsVerifyingOtp(false);
-                      setError('');
-                    }}
-                    className="text-xs text-slate-500 hover:text-slate-800 flex items-center gap-1 font-medium transition-colors"
-                  >
-                    <ArrowLeft className="h-3.5 w-3.5" />
-                    <span>Back to Edit Profile</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleResendOtp}
-                    className="text-xs text-teal-600 hover:text-teal-700 flex items-center gap-1 font-semibold transition-colors"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" />
-                    <span>Resend Code</span>
-                  </button>
-                </div>
-
-                <div className="pt-3">
-                  <button
-                    type="submit"
-                    disabled={saving || enteredOtp.length < 6}
-                    className="w-full py-3 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-sm font-bold shadow-md transition-all disabled:opacity-50 flex items-center justify-center gap-2"
-                  >
-                    {saving ? 'Verifying & Saving...' : 'Verify Code & Apply Changes'}
-                  </button>
-                </div>
-              </form>
-            </div>
-          ) : (
-            <>
-              {/* ── TAB 1: HOSPITAL & GST DETAILS ── */}
-              {activeTab === 'hospital' && (
-            <div className="space-y-4">
-              <div className="bg-teal-50/50 border border-teal-200/60 p-4 rounded-2xl text-xs text-teal-900 leading-relaxed">
-                <strong>Tax Invoice & Report Header:</strong> These details automatically appear on your printed patient bills, GST tax invoices, prescriptions, and diagnostic lab reports.
-              </div>
-
-              {/* ── ORGANIZATION TYPE SELECTION FIELD ── */}
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <label className="block text-xs font-bold text-slate-700">
-                    Organization Type (Tailors ERP Modules)
-                  </label>
-                  <span className="text-[11px] font-semibold text-teal-600 bg-teal-50 px-2 py-0.5 rounded-full border border-teal-200">
-                    Active Mode: {profileOrgType === 'hospital' ? 'Multispecialty Hospital' : profileOrgType === 'laboratory' ? 'Testing Laboratory' : 'Medical Store / Pharmacy'}
-                  </span>
-                </div>
-
-                <div className="p-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 text-[11px] text-slate-600 leading-relaxed">
-                  Your business type was set when you registered, and it decides which modules and plans you can use.
-                  To change it, please contact support.
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Hospital / Clinic Official Name
-                </label>
-                <div className="relative">
-                  <Building2 className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
-                  <input
-                    type="text"
-                    required
-                    value={clinicName}
-                    onChange={e => setClinicName(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500 outline-none font-medium"
-                    placeholder="e.g. Apollo Life Multispeciality Hospital"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    GST Number (GSTIN)
-                  </label>
-                  <div className="relative">
-                    <FileText className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
-                    <input
-                      type="text"
-                      value={gstNumber}
-                      onChange={e => setGstNumber(e.target.value.toUpperCase())}
-                      className="w-full pl-10 pr-4 py-2.5 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500 outline-none uppercase font-mono tracking-wider font-semibold text-navy-900"
-                      placeholder="e.g. 33ABCDE1234F1Z5"
-                    />
-                  </div>
-                  <span className="text-[11px] text-slate-400 mt-1 block">15-digit state GSTIN number for tax invoices</span>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Hospital Helpline / Contact Phone
-                  </label>
-                  <div className="relative">
-                    <Phone className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
-                    <input
-                      type="tel"
-                      value={hospitalPhone}
-                      onChange={e => setHospitalPhone(e.target.value)}
-                      className="w-full pl-10 pr-4 py-2.5 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500 outline-none font-medium"
-                      placeholder="+91 7200124136"
-                    />
-                  </div>
-                  <span className="text-[11px] text-slate-400 mt-1 block">Displayed on patient invoices & receipts</span>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Hospital / Clinic Official Contact Email ID
-                </label>
-                <div className="relative">
-                  <Mail className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
-                  <input
-                    type="email"
-                    value={hospitalEmail}
-                    onChange={e => setHospitalEmail(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2.5 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500 outline-none font-medium"
-                    placeholder="e.g. contact@apollohospital.com"
-                  />
-                </div>
-                <span className="text-[11px] text-slate-400 mt-1 block">Printed on the tax invoice header for patient inquiries</span>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Full Hospital / Clinic Address
-                </label>
-                <div className="relative">
-                  <MapPin className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
-                  <textarea
-                    rows={2}
-                    value={clinicAddress}
-                    onChange={e => setClinicAddress(e.target.value)}
-                    className="w-full pl-10 pr-4 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500 outline-none leading-relaxed"
-                    placeholder="Building No, Street, Landmark, City, State - PIN Code"
-                  />
-                </div>
-              </div>
-            </div>
+          {/* ── TAB 1: BUSINESS DETAILS (fields depend on the registered business type) ── */}
+          {activeTab === 'hospital' && (
+            <BusinessDetailsForm orgType={profileOrgType} value={draft} onChange={setDraft} />
           )}
 
           {/* ── TAB 2: LAB TESTING FACILITIES & SUB-TEST DETAILS ── */}
           {activeTab === 'lab' && (
             <div className="space-y-6">
-              {/* Lab Facility Details Card */}
-              <div className="bg-purple-50/60 border border-purple-200 p-5 rounded-2xl">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-purple-900 mb-3 flex items-center gap-2">
-                  <Microscope className="h-4 w-4 text-purple-600" />
-                  <span>Diagnostic Lab Facility Details</span>
-                </h3>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Diagnostic Center / Lab Name</label>
-                    <input
-                      type="text"
-                      value={labFacilityName}
-                      onChange={e => setLabFacilityName(e.target.value)}
-                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none bg-white font-medium"
-                      placeholder="e.g. ClinicPulse Diagnostics & Pathology"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">NABL / Lab Accreditation No.</label>
-                    <input
-                      type="text"
-                      value={labNablLicense}
-                      onChange={e => setLabNablLicense(e.target.value)}
-                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none bg-white font-mono"
-                      placeholder="e.g. NABL-MC-2024-918"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Pathologist / Lab In-Charge</label>
-                    <input
-                      type="text"
-                      value={labInCharge}
-                      onChange={e => setLabInCharge(e.target.value)}
-                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none bg-white"
-                      placeholder="e.g. Dr. K. Senthil, MD (Pathology)"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Sample Collection Working Hours</label>
-                    <input
-                      type="text"
-                      value={labWorkingHours}
-                      onChange={e => setLabWorkingHours(e.target.value)}
-                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-purple-500 outline-none bg-white"
-                      placeholder="e.g. 7:00 AM - 9:00 PM (All Days)"
-                    />
-                  </div>
-                </div>
-              </div>
-
               {/* Lab Test Editor Form (Add / Edit Test with Sub-tests) */}
               {isEditingTest ? (
                 <div className="bg-slate-50 border-2 border-purple-300 p-5 rounded-2xl space-y-4">
@@ -948,12 +621,12 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
                         onChange={e => setNewStaffRole(e.target.value)}
                         className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500 outline-none bg-white"
                       >
-                        <option value="Doctor">Doctor / Consultant</option>
-                        <option value="Pharmacist">Pharmacist</option>
-                        <option value="Lab Technician">Lab Technician</option>
-                        <option value="Nurse">Staff Nurse</option>
-                        <option value="Receptionist">Receptionist / Billing</option>
-                        <option value="Admin Assistant">Admin Assistant</option>
+                        {(profileOrgType === 'pharmacy'
+                          ? ['Pharmacist', 'Pharmacy Assistant', 'Billing / Counter', 'Delivery', 'Admin Assistant']
+                          : profileOrgType === 'laboratory'
+                            ? ['Pathologist', 'Lab Technician', 'Phlebotomist', 'Receptionist / Billing', 'Admin Assistant']
+                            : ['Doctor', 'Pharmacist', 'Lab Technician', 'Staff Nurse', 'Receptionist / Billing', 'Admin Assistant']
+                        ).map(r => <option key={r} value={r}>{r}</option>)}
                       </select>
                     </div>
 
@@ -1101,6 +774,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
               </div>
 
               <div className="grid grid-cols-2 gap-3">
+                {profileOrgType === 'hospital' && (
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Medical Council Reg. No.</label>
                   <input
@@ -1111,8 +785,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
                     placeholder="e.g. MCI-58291"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Personal Doctor Phone</label>
+                )}
+<div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Your mobile number</label>
                   <input
                     type="tel"
                     value={phone}
@@ -1124,15 +799,13 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
               </div>
             </div>
           )}
-            </>
-          )}
         </div>
 
-        {/* Modal Footer (Hidden during OTP step) */}
-        {!isVerifyingOtp && (
+        {/* Modal Footer */}
+        {(
           <div className="p-5 border-t border-slate-100 bg-slate-50 flex items-center justify-between shrink-0">
             <p className="text-xs text-slate-400">
-              Two-step verification code required on email & phone before saving profile.
+              Your details are saved securely and used on every bill and report.
             </p>
 
             <div className="flex items-center space-x-3">
@@ -1145,12 +818,12 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
               </button>
               <button
                 type="button"
-                onClick={handleInitiateVerification}
+                onClick={handleSave}
                 disabled={saving}
                 className="px-6 py-2.5 text-sm font-bold bg-teal-600 hover:bg-teal-700 text-white rounded-xl shadow-md transition-colors disabled:opacity-50 flex items-center gap-2"
               >
-                <KeyRound className="h-4 w-4" />
-                <span>Verify & Save Profile</span>
+                <Check className="h-4 w-4" />
+                <span>{saving ? 'Saving…' : 'Save Profile'}</span>
               </button>
             </div>
           </div>

@@ -342,14 +342,15 @@ export const saveCreditNotesToStorage = (notes: CreditNote[]): void => {
   localStorage.setItem(CN_STORAGE_KEY, JSON.stringify(notes));
 };
 
-export const getStoredTaxProfile = (): BusinessTaxProfile => {
+/** The profile this browser last saved, or null. (No demo fallback: a new shop starts blank.) */
+export const getStoredTaxProfile = (): BusinessTaxProfile | null => {
   const cached = localStorage.getItem(TAX_PROFILE_KEY);
   if (cached) {
     try {
       return JSON.parse(cached);
     } catch {}
   }
-  return DEFAULT_BUSINESS_TAX_PROFILE;
+  return null;
 };
 
 export const saveTaxProfileToStorage = (profile: BusinessTaxProfile): void => {

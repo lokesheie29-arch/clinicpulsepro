@@ -57,6 +57,16 @@ export interface BusinessTaxProfile {
   gstin: string;
   pan?: string;
   drugLicenseNo?: string;
+  /** Second drug licence (Form 21B / 20B) when the shop holds two. */
+  drugLicenseNo2?: string;
+  pharmacistName?: string;
+  pharmacistRegNo?: string;
+  nablNo?: string;
+  labInCharge?: string;
+  labWorkingHours?: string;
+  clinicRegNo?: string;
+  doctorName?: string;
+  doctorRegNo?: string;
   address: string;
   city: string;
   pincode: string;
