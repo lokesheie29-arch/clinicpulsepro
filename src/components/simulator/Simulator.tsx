@@ -18,6 +18,7 @@ import { LabDiagnostics } from './LabDiagnostics';
 import { ProcurementHub } from '../procurement/ProcurementHub';
 import { BillingHub } from '../billing/BillingHub';
 import { useAppState } from '../../context/AppStateContext';
+import { PurchaseHub } from '../purchases/PurchaseHub';
 import { useSubscription } from '../../context/SubscriptionContext';
 
 export const Simulator = () => {
@@ -61,7 +62,7 @@ export const Simulator = () => {
       case 'billing_gst': return <BillingHub onNewBill={() => setActiveTab(orgType === 'laboratory' ? 'lab' : 'opd')} showInvoiceId={selectedInvoiceId} />;
       case 'pharmacy': return <PharmacyInventory onNewBill={() => setActiveTab('opd')} />;
       case 'analytics': return <Analytics />;
-      case 'procurement': return <ProcurementHub />;
+      case 'procurement': return orgType === 'hospital' ? <ProcurementHub /> : <PurchaseHub />;
       default: return <OpdConsultation onComplete={handleInvoiceGenerated} />;
     }
   };
@@ -84,7 +85,7 @@ export const Simulator = () => {
         { id: 'lab', label: '1. Lab & Diagnostics', icon: <Microscope className="h-5 w-5" /> },
         { id: 'billing_gst', label: '2. Bills, GST & Dues', icon: <Receipt className="h-5 w-5 text-indigo-600" /> },
         { id: 'analytics', label: '4. Financial Analytics', icon: <BarChart3 className="h-5 w-5" /> },
-        { id: 'procurement', label: '5. Purchase & Procurement', icon: <ShoppingCart className="h-5 w-5" /> },
+        { id: 'procurement', label: '5. Purchases', icon: <ShoppingCart className="h-5 w-5" /> },
       ];
     }
 
@@ -94,7 +95,7 @@ export const Simulator = () => {
         { id: 'pharmacy', label: '2. FEFO Pharmacy Inventory', icon: <Pill className="h-5 w-5" /> },
         { id: 'billing_gst', label: '3. Bills, GST & Dues', icon: <Receipt className="h-5 w-5 text-indigo-600" /> },
         { id: 'analytics', label: '5. Financial Analytics', icon: <BarChart3 className="h-5 w-5" /> },
-        { id: 'procurement', label: '6. Purchase & Procurement', icon: <ShoppingCart className="h-5 w-5" /> },
+        { id: 'procurement', label: '6. Purchases & Suppliers', icon: <ShoppingCart className="h-5 w-5" /> },
       ];
     }
 

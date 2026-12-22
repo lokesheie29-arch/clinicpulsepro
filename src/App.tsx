@@ -17,6 +17,7 @@ import { AppStateProvider, useAppState } from './context/AppStateContext';
 import { ProcurementProvider } from './context/ProcurementContext';
 import { SubscriptionProvider, useSubscription } from './context/SubscriptionContext';
 import { BillingProvider } from './context/BillingContext';
+import { PurchasesProvider } from './context/PurchasesContext';
 import {
   Building2,
   UserCircle2,
@@ -342,7 +343,9 @@ function App() {
         <ProcurementProvider>
           <SubscriptionProvider>
             <BillingProvider>
+              <PurchasesProvider>
               <AppContent />
+              </PurchasesProvider>
             </BillingProvider>
           </SubscriptionProvider>
         </ProcurementProvider>

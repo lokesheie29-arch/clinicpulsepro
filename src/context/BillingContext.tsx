@@ -247,6 +247,9 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
       status: newInvoice.invoiceStatus
     });
 
+    // Keep a PDF copy of every issued invoice in the shop's private storage (best effort).
+    import('../lib/invoicePdf').then(m => m.saveInvoicePdfCopy(newInvoice)).catch(err => console.warn('Invoice copy not saved:', err?.message || err));
+
     // Supabase background sync
     if (supabase) {
       supabase.from('billing_invoices').upsert({
