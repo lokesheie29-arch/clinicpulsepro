@@ -49,6 +49,8 @@ export interface UserSubscription {
   userName: string;
   clinicName: string;
   orgType: OrgType;
+  /** True once the business type is registered; only an admin can change it after that. */
+  orgTypeLocked?: boolean;
   status: SubscriptionStatus;
   planId: string;
   billingFrequency: BillingFrequency;

@@ -138,6 +138,7 @@ export const mapSubscriptionRow = (data: any, fallbackEmail = ''): UserSubscript
   userName: data.user_name || 'Practitioner',
   clinicName: data.clinic_name || 'ClinicPulse Center',
   orgType: data.org_type || 'hospital',
+  orgTypeLocked: !!data.org_type_locked,
   status: data.status,
   planId: data.plan_id || 'professional',
   billingFrequency: data.billing_frequency || 'annual',
@@ -204,6 +205,24 @@ export const cancelSubscriptionOnServer = async (reason?: string): Promise<UserS
   const data = await authedJson('/api/subscription/cancel', {
     method: 'POST',
     body: JSON.stringify({ reason })
+  });
+  return mapSubscriptionRow(data.subscription);
+};
+
+/** One-time registration of the business type. The server rejects any later change. */
+export const registerBusinessTypeOnServer = async (orgType: string): Promise<UserSubscription> => {
+  const data = await authedJson('/api/subscription/business-type', {
+    method: 'POST',
+    body: JSON.stringify({ orgType })
+  });
+  return mapSubscriptionRow(data.subscription);
+};
+
+/** Admin only: correct a customer's business type. */
+export const changeBusinessTypeAdmin = async (userId: string, orgType: string): Promise<UserSubscription> => {
+  const data = await authedJson('/api/admin/business-type', {
+    method: 'POST',
+    body: JSON.stringify({ userId, orgType })
   });
   return mapSubscriptionRow(data.subscription);
 };

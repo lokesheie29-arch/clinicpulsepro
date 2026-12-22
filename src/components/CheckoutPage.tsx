@@ -72,11 +72,19 @@ export const CheckoutPage = ({
   onSuccess?: () => void;
 }) => {
   const { subscription, confirmPayment, plans } = useSubscription();
-  const SUBSCRIPTION_PLANS = Object.fromEntries(plans.filter(p => p.isActive).map(p => [p.id, toDetails(p)])) as Record<PlanId, PlanDetails>;
+  // A registered account can only buy plans of its own business type.
+  const lockedType = subscription?.orgTypeLocked ? subscription.orgType : null;
+  const SUBSCRIPTION_PLANS = Object.fromEntries(
+    plans
+      .filter(p => p.isActive && (!lockedType || PLAN_ORG[p.id as PlanId] === lockedType))
+      .map(p => [p.id, toDetails(p)])
+  ) as Record<PlanId, PlanDetails>;
+  const allowedIds = Object.keys(SUBSCRIPTION_PLANS) as PlanId[];
+  const startPlan: PlanId = allowedIds.includes(initialPlan) ? initialPlan : (allowedIds[0] || 'hospital_single');
 
-  const [selectedPlanId, setSelectedPlanId] = useState<PlanId>(PLAN_ORG[initialPlan] ? initialPlan : 'hospital_single');
+  const [selectedPlanId, setSelectedPlanId] = useState<PlanId>(startPlan);
   const [billingCycle, setBillingCycle] = useState<BillingCycle>(initialBilling);
-  const [orgType, setOrgType] = useState<string>(PLAN_ORG[PLAN_ORG[initialPlan] ? initialPlan : 'hospital_single']);
+  const [orgType, setOrgType] = useState<string>(PLAN_ORG[startPlan]);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [paymentSuccess, setPaymentSuccess] = useState<any | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -526,31 +534,6 @@ export const CheckoutPage = ({
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Operating Facility Type
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { id: 'clinic', label: 'Single Clinic' },
-                    { id: 'pharmacy', label: 'Standalone Chemist' },
-                    { id: 'hospital', label: 'Hospital / Polyclinic' }
-                  ].map((t) => (
-                    <button
-                      type="button"
-                      key={t.id}
-                      onClick={() => setOrgType(t.id)}
-                      className={`py-2 px-3 rounded-xl text-xs font-bold border transition-all ${
-                        orgType === t.id
-                          ? 'bg-teal-50 border-teal-600 text-teal-800'
-                          : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                      }`}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
             </div>
 
             {/* Plan Tier Selector */}

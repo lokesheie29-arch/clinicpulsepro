@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useUser } from '@clerk/react';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
@@ -31,7 +31,8 @@ import {
 const AppContent = () => {
   const { isSignedIn, user, isLoaded } = useUser();
   const { orgType, setOrgType } = useAppState();
-  const { canAccessApp, isTrialExpired, hasPaidAccess } = useSubscription();
+  const { canAccessApp, isTrialExpired, hasPaidAccess, subscription, loading: subLoading, registerBusinessType } = useSubscription();
+  const orgTypeLocked = !!subscription?.orgTypeLocked;
 
   const [showAdmin, setShowAdmin] = useState(false);
   const [showSubscriptionDashboard, setShowSubscriptionDashboard] = useState(false);
@@ -90,26 +91,30 @@ const AppContent = () => {
   }, []);
 
   // Check if organization type selection is needed on initial registration/login
-  const hasSelectedOrgType = !!(
-    user?.unsafeMetadata?.orgType ||
-    localStorage.getItem('clinicpulse_org_type_selected')
-  );
+  // The business type is registered once and then locked on the server. Until it is locked,
+  // the user must choose it; accounts that picked one before this rule existed are registered
+  // automatically with their earlier choice.
+  const metaOrgType = user?.unsafeMetadata?.orgType as string | undefined;
+  const hasSelectedOrgType = orgTypeLocked;
+  const autoRegisterTried = useRef(false);
 
   useEffect(() => {
-    if (isSignedIn && !hasSelectedOrgType) {
+    if (!isSignedIn || subLoading || !subscription || orgTypeLocked) return;
+    if (metaOrgType && ['hospital', 'laboratory', 'pharmacy'].includes(metaOrgType)) {
+      if (autoRegisterTried.current) return;
+      autoRegisterTried.current = true;
+      registerBusinessType(metaOrgType).catch(() => setShowOrgTypeModal(true));
+    } else {
       setShowOrgTypeModal(true);
     }
-  }, [isSignedIn, hasSelectedOrgType]);
+  }, [isSignedIn, subLoading, subscription?.userId, orgTypeLocked, metaOrgType]);
 
-  // Sync orgType from Clerk metadata if present
+  // The registered type always wins over anything stored in the browser.
   useEffect(() => {
-    if (user?.unsafeMetadata?.orgType) {
-      const metaType = user.unsafeMetadata.orgType as any;
-      if (['hospital', 'laboratory', 'pharmacy'].includes(metaType) && metaType !== orgType) {
-        setOrgType(metaType);
-      }
+    if (orgTypeLocked && subscription && subscription.orgType !== orgType) {
+      setOrgType(subscription.orgType);
     }
-  }, [user?.unsafeMetadata?.orgType]);
+  }, [orgTypeLocked, subscription?.orgType, orgType]);
 
   // Fallback while Clerk auth state is initializing
   if (!isLoaded) {
@@ -253,13 +258,13 @@ const AppContent = () => {
                     <span>Subscription & Billing</span>
                   </button>
 
-                  <button
-                    onClick={() => setShowOrgTypeModal(true)}
-                    className="bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 border border-purple-500/40 px-4 py-2.5 rounded-xl text-xs font-semibold transition-all backdrop-blur-sm flex items-center gap-2 shadow-sm"
+                  <div
+                    className="bg-purple-500/20 text-purple-200 border border-purple-500/40 px-4 py-2.5 rounded-xl text-xs font-semibold backdrop-blur-sm flex items-center gap-2 shadow-sm"
+                    title="Your business type was set at registration. Contact support to change it."
                   >
                     <Sparkles className="h-4 w-4 text-purple-300" />
                     <span>Facility Type: {orgType === 'laboratory' ? 'Lab' : orgType === 'pharmacy' ? 'Pharmacy' : 'Hospital'}</span>
-                  </button>
+                  </div>
 
                   <button
                     onClick={() => setShowImportWizard(true)}

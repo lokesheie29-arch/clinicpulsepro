@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from '../_types.js';
 import { requireUser, sendError, HttpError } from '../_lib/auth.js';
-import { priceForLive } from '../_lib/plans.js';
+import { priceForLive, PLAN_BUSINESS_TYPE } from '../_lib/plans.js';
+import { ensureSubscription } from '../_lib/subscriptions.js';
 import { isSandboxPaymentsAllowed } from '../_lib/env.js';
 import { supabaseAdmin } from '../_lib/supabaseAdmin.js';
 
@@ -15,6 +16,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const price = await priceForLive(String(planId), String(billingFrequency));
     if (!price) throw new HttpError(400, 'Invalid plan or billing frequency.');
+    const planType = PLAN_BUSINESS_TYPE[String(planId)];
+    const account = await ensureSubscription(user);
+    if (planType && account.org_type_locked && account.org_type !== planType) {
+      throw new HttpError(400, `Your account is registered as ${account.org_type}. Please choose a ${account.org_type} plan.`);
+    }
     const { baseAmount, gstAmount, totalAmount, amountInPaise } = price;
     const breakdown = { baseAmount, gstAmount, totalAmount };
 

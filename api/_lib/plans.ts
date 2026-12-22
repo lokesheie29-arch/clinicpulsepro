@@ -26,6 +26,17 @@ export const PLAN_PRICES: Record<string, PriceRow> = {
 
 export const GST_RATE = 0.18;
 
+export type BusinessType = 'hospital' | 'laboratory' | 'pharmacy';
+export const BUSINESS_TYPES: BusinessType[] = ['hospital', 'laboratory', 'pharmacy'];
+
+/** Which business type each sellable plan belongs to. Legacy ids are not tied to one. */
+export const PLAN_BUSINESS_TYPE: Record<string, BusinessType> = {
+  pharmacy: 'pharmacy',
+  laboratory: 'laboratory',
+  hospital_single: 'hospital',
+  hospital_multi: 'hospital'
+};
+
 export const PERIOD_DAYS: Record<string, number> = {
   monthly: 30,
   quarterly: 90,
