@@ -205,7 +205,10 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
         }] : [],
         notes: rxSlipNumber ? `Rx Ref: ${rxSlipNumber}` : undefined
       });
-      await sharePdfBillOnWhatsApp(finalInvoice);
+      const sent = await sharePdfBillOnWhatsApp(finalInvoice);
+      if (sent === 'downloaded_chat_opened') {
+        alert('Bill saved. The customer\'s WhatsApp chat is open: click the paperclip, choose Document, select the PDF just downloaded (' + finalInvoice.id + '), then press Send.');
+      }
       onComplete(finalInvoice.id);
     } catch (err: any) {
       alert(err?.message || 'Could not create the bill.');

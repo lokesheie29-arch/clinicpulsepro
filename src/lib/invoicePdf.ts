@@ -41,7 +41,11 @@ export const buildInvoicePdf = (inv: EnhancedInvoice): jsPDF => {
   text('BILL DETAILS', L + 99, y, { size: 7.5, bold: true, color: MUTED });
   text(`Bill No: ${inv.id}`, L + 99, y + 5.5, { bold: true });
   text(`Date: ${new Date(inv.invoiceDate).toLocaleDateString('en-IN')}`, L + 99, y + 10.5);
-  if (inv.customerDetails.doctorName) text(`Prescribed by: ${inv.customerDetails.doctorName.slice(0, 34)}`, L + 99, y + 15);
+  if (inv.customerDetails.doctorName) {
+    const doc = pdf.splitTextToSize(`Prescribed by: ${inv.customerDetails.doctorName}`, 84) as string[];
+    text(doc[0], L + 99, y + 15);
+    if (doc[1]) text(doc[1].slice(0, 52), L + 99, y + 19);
+  }
 
   // Items table
   y += 29;
@@ -125,23 +129,32 @@ export const downloadInvoicePdf = (inv: EnhancedInvoice) => {
 
 export const whatsappMessage = (inv: EnhancedInvoice) =>
   `Hello ${inv.customerDetails.name}, thank you for visiting ${inv.businessDetails.tradeName || inv.businessDetails.businessName}. ` +
-  `Your bill ${inv.id} for Rs ${inv.grandTotal.toFixed(2)} is attached as PDF.` +
+  `Your bill ${inv.id} for Rs ${inv.grandTotal.toFixed(2)} PDF is attached below.` +
   (inv.balanceDue > 0 ? ` Balance due: Rs ${inv.balanceDue.toFixed(2)}.` : '');
 
 export type PdfShareResult = 'shared' | 'downloaded_chat_opened' | 'downloaded' | 'cancelled';
 
 /**
  * Send the PDF bill to the customer's WhatsApp.
- * Mobile: share sheet with the PDF attached. Desktop: PDF downloads and the chat opens to attach it.
+ * WhatsApp Web / app cannot be pre-filled with a file, so we save the PDF and open the
+ * customer's own chat (their number, with a short message). Staff attach the saved PDF
+ * with the paperclip. Fully automatic sending needs the WhatsApp Business API.
+ * If there is no valid phone number, fall back to the device share sheet.
  */
 export const sharePdfBillOnWhatsApp = async (inv: EnhancedInvoice): Promise<PdfShareResult> => {
   const pdf = buildInvoicePdf(inv);
   const name = invoicePdfFileName(inv);
-  const blob = pdf.output('blob');
-  const file = new File([blob], name, { type: 'application/pdf' });
   const text = whatsappMessage(inv);
-  const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+  const phone = (inv.customerDetails.phone || '').replace(/\D/g, '');
 
+  if (phone.length >= 10) {
+    pdf.save(name);
+    window.open(`https://wa.me/91${phone.slice(-10)}?text=${encodeURIComponent(text)}`, '_blank');
+    return 'downloaded_chat_opened';
+  }
+
+  const file = new File([pdf.output('blob')], name, { type: 'application/pdf' });
+  const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
   if (nav.canShare && nav.canShare({ files: [file] })) {
     try {
       await nav.share({ files: [file], title: `Bill ${inv.id}`, text });
@@ -150,12 +163,6 @@ export const sharePdfBillOnWhatsApp = async (inv: EnhancedInvoice): Promise<PdfS
       if (e?.name === 'AbortError') return 'cancelled';
     }
   }
-
   pdf.save(name);
-  const phone = (inv.customerDetails.phone || '').replace(/\D/g, '');
-  if (phone.length >= 10) {
-    window.open(`https://wa.me/91${phone.slice(-10)}?text=${encodeURIComponent(text)}`, '_blank');
-    return 'downloaded_chat_opened';
-  }
   return 'downloaded';
 };
