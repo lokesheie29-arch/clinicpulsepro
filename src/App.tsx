@@ -16,7 +16,8 @@ import { SubscriptionDashboard } from './components/subscription/SubscriptionDas
 import { AppStateProvider, useAppState } from './context/AppStateContext';
 import { ProcurementProvider } from './context/ProcurementContext';
 import { SubscriptionProvider, useSubscription } from './context/SubscriptionContext';
-import { BillingProvider } from './context/BillingContext';
+import { BillingProvider, useBilling } from './context/BillingContext';
+import { missingProfileFields } from './lib/businessProfile';
 import { PurchasesProvider } from './context/PurchasesContext';
 import {
   Building2,
@@ -34,6 +35,8 @@ const AppContent = () => {
   const { orgType, setOrgType } = useAppState();
   const { canAccessApp, isTrialExpired, hasPaidAccess, subscription, loading: subLoading, registerBusinessType, isAdmin: isAdminUser } = useSubscription();
   const orgTypeLocked = !!subscription?.orgTypeLocked;
+  const { taxProfile, profileLoaded } = useBilling();
+  const missingDetails = profileLoaded && isSignedIn ? missingProfileFields(taxProfile, orgType) : [];
 
   const [showAdmin, setShowAdmin] = useState(false);
   const [showSubscriptionDashboard, setShowSubscriptionDashboard] = useState(false);
@@ -166,6 +169,15 @@ const AppContent = () => {
       <TrialBanner
         onUpgradeClick={() => setCheckoutParams({ plan: 'hospital_single', billing: 'annual' })}
       />
+
+      {missingDetails.length > 0 && !showAdmin && !checkoutParams && !showSubscriptionDashboard && (
+        <div className="bg-amber-50 border-b border-amber-200 px-4 py-2.5 text-xs text-amber-900 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+          <span>
+            <strong>Complete your business details</strong> so your bills show the right name and licence numbers. Missing: {missingDetails.join(', ')}.
+          </span>
+          <button onClick={() => setShowProfileModal(true)} className="font-semibold underline underline-offset-2 hover:text-amber-700">Open Profile</button>
+        </div>
+      )}
 
       <main className="flex-grow">
         {/* If Admin Panel is open */}

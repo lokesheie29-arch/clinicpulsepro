@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { useUser } from '@clerk/react';
 import { useAppState } from './AppStateContext';
+import { EMPTY_BUSINESS_PROFILE, isDemoProfile, loadBusinessProfile, saveBusinessProfile, syncLegacyKeys } from '../lib/businessProfile';
 import { 
   EnhancedInvoice, 
   CreditNote, 
@@ -23,7 +24,6 @@ import {
   getNextInvoiceNumber, 
   getNextCreditNoteNumber, 
   computeDashboardMetrics,
-  DEFAULT_BUSINESS_TAX_PROFILE 
 } from '../lib/billingService';
 import { 
   calculateInvoiceSummary, 
@@ -60,6 +60,8 @@ interface BillingContextType {
     data: Omit<CreditNote, 'id' | 'creditNoteNumber' | 'date' | 'createdAt'>
   ) => Promise<CreditNote>;
   updateTaxProfile: (updated: Partial<BusinessTaxProfile>) => Promise<BusinessTaxProfile>;
+  /** True once the saved business details have been loaded (so screens can tell "empty" from "not loaded yet"). */
+  profileLoaded: boolean;
   syncFromOpdBill: (
     invoiceId: string,
     patient: any,
@@ -78,7 +80,8 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const [invoices, setInvoices] = useState<EnhancedInvoice[]>([]);
   const [creditNotes, setCreditNotes] = useState<CreditNote[]>([]);
-  const [taxProfile, setTaxProfile] = useState<BusinessTaxProfile>(DEFAULT_BUSINESS_TAX_PROFILE);
+  const [taxProfile, setTaxProfile] = useState<BusinessTaxProfile>(EMPTY_BUSINESS_PROFILE(getCurrentFinancialYear()));
+  const [profileLoaded, setProfileLoaded] = useState(false);
   const [auditLogs, setAuditLogs] = useState<FinancialAuditLog[]>([]);
   const [selectedInvoice, setSelectedInvoice] = useState<EnhancedInvoice | null>(null);
 
@@ -95,15 +98,27 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Load initial records
   const loadData = useCallback(async () => {
-    const storedProfile = getStoredTaxProfile();
-    // Merge user metadata if available
-    if (user?.unsafeMetadata?.clinicName) {
-      storedProfile.businessName = user.unsafeMetadata.clinicName as string;
-    }
-    if (user?.unsafeMetadata?.gstNumber) {
-      storedProfile.gstin = user.unsafeMetadata.gstNumber as string;
-    }
+    // The shop's business details: database first, then this browser's last saved copy.
+    // The old demo profile is never used as real data.
+    const blank = EMPTY_BUSINESS_PROFILE(getCurrentFinancialYear());
+    const local = getStoredTaxProfile();
+    let storedProfile: BusinessTaxProfile = local && !isDemoProfile(local) ? { ...blank, ...local } : blank;
     setTaxProfile(storedProfile);
+    try {
+      const remote = user?.id ? await loadBusinessProfile() : null;
+      if (remote && Object.keys(remote.profile).length > 0) {
+        storedProfile = { ...blank, ...remote.profile };
+        saveTaxProfileToStorage(storedProfile);
+        setTaxProfile(storedProfile);
+      } else if (user?.id && local && !isDemoProfile(local)) {
+        // First time on this version: move the details this browser already had into the database.
+        await saveBusinessProfile(user.id, { profile: storedProfile });
+      }
+    } catch (err) {
+      console.warn('Business profile load notice:', err);
+    }
+    syncLegacyKeys(storedProfile);
+    setProfileLoaded(true);
 
     const storedInvs = getStoredInvoices();
     setInvoices(storedInvs);
@@ -480,6 +495,8 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     };
     setTaxProfile(merged);
     saveTaxProfileToStorage(merged);
+    syncLegacyKeys(merged);
+    if (user?.id) await saveBusinessProfile(user.id, { profile: merged });
 
     appendAuditLog(actorName, 'tax_config_updated', 'tax_profile', 'config', {
       gstin: merged.gstin,
@@ -625,6 +642,7 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
         recordPayment,
         issueCreditNote,
         updateTaxProfile,
+        profileLoaded,
         syncFromOpdBill,
         refreshBillingData: loadData
       }}
