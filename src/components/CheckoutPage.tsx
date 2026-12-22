@@ -16,9 +16,9 @@ import {
 import confetti from 'canvas-confetti';
 import { useSubscription } from '../context/SubscriptionContext';
 import { authedJson } from '../lib/api';
-import { BillingFrequency } from '../types/subscription';
+import { BillingFrequency, SubscriptionPlan } from '../types/subscription';
 
-export type PlanId = 'starter' | 'professional' | 'enterprise';
+export type PlanId = 'pharmacy' | 'laboratory' | 'hospital_single' | 'hospital_multi';
 export type BillingCycle = BillingFrequency;
 
 interface PlanDetails {
@@ -33,62 +33,23 @@ interface PlanDetails {
   features: string[];
 }
 
-export const SUBSCRIPTION_PLANS: Record<PlanId, PlanDetails> = {
-  starter: {
-    id: 'starter',
-    name: 'Starter Clinic',
-    tagline: 'Ideal for standalone general practice clinics & small dispensaries',
-    monthlyPrice: 499,
-    quarterlyPrice: 1347, // 449/mo (10% off)
-    annualMonthlyPrice: 399,
-    annualPrice: 4788,
-    features: [
-      'Single Branch / Counter Operations',
-      'Up to 2 Doctor & Staff Logins',
-      'OPD Consultation & E-Prescriptions',
-      'WhatsApp Bill & Payment Links',
-      'Basic Pharmacy Stock Management',
-      'Daily Financial Summary'
-    ]
-  },
-  professional: {
-    id: 'professional',
-    name: 'Growth & Professional ERP',
-    tagline: 'For multispecialty clinics, busy medical stores & diagnostic labs',
-    monthlyPrice: 999,
-    quarterlyPrice: 2697, // 899/mo (10% off)
-    annualMonthlyPrice: 799,
-    annualPrice: 9588,
-    popular: true,
-    features: [
-      'Multi-Specialty & Laboratory Support',
-      'Up to 10 Doctor & Staff Logins',
-      'FEFO Drug Inventory & Expiry Alerts (1y, 6m, 3m, 1m)',
-      'Direct WhatsApp Official PDF Invoices',
-      'Instant UPI QR & Direct Bank Settlement',
-      'Advanced Diagnostic Test Reports',
-      'Role-Based Staff Access Control',
-      'Priority Email & WhatsApp Support'
-    ]
-  },
-  enterprise: {
-    id: 'enterprise',
-    name: 'Polyclinic & Hospital ERP Suite',
-    tagline: 'For hospitals, healthcare chains & high-volume pharmacy networks',
-    monthlyPrice: 1999,
-    quarterlyPrice: 5397, // 1799/mo (10% off)
-    annualMonthlyPrice: 1599,
-    annualPrice: 19188,
-    features: [
-      'Unlimited Branches & Departments',
-      'Unlimited Doctor & Admin Logins',
-      'Complete Purchase & Procurement Suite (RFQ, PO, GRN, 3-Way Match)',
-      'Automated Accounts Payable & Vendor Ledgers',
-      'Custom GSTIN & Drug License Configuration',
-      'Automated Daily Cloud Backups',
-      'Dedicated Account Manager & 24/7 Phone SLA'
-    ]
-  }
+const toDetails = (p: SubscriptionPlan): PlanDetails => ({
+  id: p.id as PlanId,
+  name: p.name,
+  tagline: p.tagline,
+  monthlyPrice: p.prices.monthly,
+  quarterlyPrice: p.prices.quarterly,
+  annualMonthlyPrice: Math.round(p.prices.annual / 12),
+  annualPrice: p.prices.annual,
+  popular: p.isPopular,
+  features: p.features
+});
+
+const PLAN_ORG: Record<PlanId, string> = {
+  pharmacy: 'pharmacy',
+  laboratory: 'laboratory',
+  hospital_single: 'hospital',
+  hospital_multi: 'hospital'
 };
 
 declare global {
@@ -98,7 +59,7 @@ declare global {
 }
 
 export const CheckoutPage = ({
-  initialPlan = 'professional',
+  initialPlan = 'hospital_single',
   initialBilling = 'annual',
   onBack,
   onSuccess
@@ -108,11 +69,12 @@ export const CheckoutPage = ({
   onBack: () => void;
   onSuccess?: () => void;
 }) => {
-  const { subscription, confirmPayment } = useSubscription();
+  const { subscription, confirmPayment, plans } = useSubscription();
+  const SUBSCRIPTION_PLANS = Object.fromEntries(plans.filter(p => p.isActive).map(p => [p.id, toDetails(p)])) as Record<PlanId, PlanDetails>;
 
-  const [selectedPlanId, setSelectedPlanId] = useState<PlanId>(initialPlan);
+  const [selectedPlanId, setSelectedPlanId] = useState<PlanId>(PLAN_ORG[initialPlan] ? initialPlan : 'hospital_single');
   const [billingCycle, setBillingCycle] = useState<BillingCycle>(initialBilling);
-  const [orgType, setOrgType] = useState<string>('hospital');
+  const [orgType, setOrgType] = useState<string>(PLAN_ORG[PLAN_ORG[initialPlan] ? initialPlan : 'hospital_single']);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [paymentSuccess, setPaymentSuccess] = useState<any | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -128,7 +90,7 @@ export const CheckoutPage = ({
     pincode: ''
   });
 
-  const plan = SUBSCRIPTION_PLANS[selectedPlanId] || SUBSCRIPTION_PLANS.professional;
+  const plan = SUBSCRIPTION_PLANS[selectedPlanId] || SUBSCRIPTION_PLANS.hospital_single;
 
   // Pricing Calculation based on cycle
   let baseAmount = plan.monthlyPrice;
@@ -585,7 +547,7 @@ export const CheckoutPage = ({
                   return (
                     <div
                       key={p.id}
-                      onClick={() => setSelectedPlanId(p.id)}
+                      onClick={() => { setSelectedPlanId(p.id); setOrgType(PLAN_ORG[p.id]); }}
                       className={`cursor-pointer rounded-2xl p-4 border transition-all ${
                         isSelected
                           ? 'border-teal-600 bg-teal-50/50 ring-2 ring-teal-600/20'

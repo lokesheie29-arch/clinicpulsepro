@@ -16,8 +16,12 @@ import {
 } from 'lucide-react';
 import { SignUpButton } from '@clerk/react';
 import { useAppState } from '../context/AppStateContext';
+import { DEFAULT_PLANS } from '../lib/subscriptionService';
+import { fetchPlanPrices, withLivePrices } from '../lib/planPrices';
 
 export const LandingPage = () => {
+  const [livePlans, setLivePlans] = React.useState(DEFAULT_PLANS);
+  React.useEffect(() => { fetchPlanPrices().then(p => setLivePlans(withLivePrices(DEFAULT_PLANS, p))); }, []);
   const { orgType, setOrgType } = useAppState();
 
   return (
@@ -274,29 +278,18 @@ export const LandingPage = () => {
             <h2 className="text-3xl md:text-4xl font-bold text-navy-900 mb-4">Transparent India-First Pricing</h2>
             <p className="text-slate-600">No hidden charges. No per-patient fees. Instant Razorpay &amp; UPI activation.</p>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-5xl mx-auto">
-            <PricingCard 
-              planId="starter"
-              title="Starter Clinic"
-              price="₹499"
-              period="/month"
-              features={['1 Doctor Profile', 'OPD + Billing', '100 WhatsApp Invoices/mo', 'Basic Pharmacy Stock', 'Email Support']}
-            />
-            <PricingCard 
-              planId="professional"
-              title="Growth Clinic"
-              price="₹999"
-              period="/month"
-              features={['Up to 3 Doctors', 'Full ERP + Lab Diagnostics', 'FEFO Pharmacy & Expiry Alerts', 'Unlimited WhatsApp Billing', 'Priority Support']}
-              isPopular
-            />
-            <PricingCard 
-              planId="enterprise"
-              title="Polyclinic & Hospital"
-              price="₹1,999"
-              period="/month"
-              features={['Unlimited Doctors', 'Purchase & Procurement Suite', 'Multiple Branches & Warehouses', 'Custom GST & Drug Licensing', 'Dedicated Account Manager']}
-            />
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-7xl mx-auto">
+            {livePlans.map(plan => (
+              <PricingCard
+                key={plan.id}
+                planId={plan.id}
+                title={plan.name}
+                price={`₹${plan.prices.monthly.toLocaleString('en-IN')}`}
+                period="/month + GST"
+                features={plan.features}
+                isPopular={plan.isPopular}
+              />
+            ))}
           </div>
         </div>
       </section>
@@ -360,7 +353,7 @@ const FeatureCard = ({ icon, title, desc }: any) => (
 
 const PricingCard = ({ title, price, period, features, isPopular, planId }: any) => {
   const handleSubscribe = () => {
-    window.location.hash = `checkout?plan=${planId || 'professional'}&billing=annual`;
+    window.location.hash = `checkout?plan=${planId || 'hospital_single'}&billing=annual`;
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 

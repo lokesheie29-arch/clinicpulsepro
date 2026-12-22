@@ -7,68 +7,72 @@ import {
 } from '../types/subscription';
 import { authedJson } from './api';
 
+const priceSet = (monthly: number) => ({
+  monthly,
+  quarterly: Math.round(monthly * 0.9) * 3, // 10% off
+  annual: Math.round(monthly * 0.8) * 12    // 20% off
+});
+
+/** Plans by business type. Prices here are the defaults; the live (admin-edited) prices come from /api/plans. */
 export const DEFAULT_PLANS: SubscriptionPlan[] = [
   {
-    id: 'starter',
-    name: 'Starter Clinic',
-    tagline: 'Ideal for standalone general practice clinics & small dispensaries',
-    prices: {
-      monthly: 499,
-      quarterly: 1347, // 10% off (449/mo)
-      annual: 4788     // 20% off (399/mo - 2 months free)
-    },
+    id: 'pharmacy',
+    name: 'Pharmacy / Medical Store',
+    tagline: 'For medical stores and pharmacies',
+    prices: priceSet(399),
     currency: 'INR',
     features: [
-      'Single Branch / Counter Operations',
-      'Up to 2 Doctor & Staff Logins',
-      'OPD Consultation & E-Prescriptions',
-      'WhatsApp Bill & Payment Links',
-      'Basic Pharmacy Stock Management',
-      'Daily Financial Summary'
+      'GST billing with PDF bill on WhatsApp',
+      'Batch, expiry (FEFO) and low-stock alerts',
+      'Schedule H / H1 register with CSV export',
+      'Customer dues and sales returns',
+      'Purchase orders and supplier returns'
     ],
     isActive: true
   },
   {
-    id: 'professional',
-    name: 'Growth & Professional ERP',
-    tagline: 'For multispecialty clinics, busy medical stores & diagnostic labs',
-    prices: {
-      monthly: 999,
-      quarterly: 2697, // 10% off (899/mo)
-      annual: 9588     // 20% off (799/mo - 2 months free)
-    },
+    id: 'laboratory',
+    name: 'Diagnostic Laboratory',
+    tagline: 'For pathology and diagnostic labs',
+    prices: priceSet(399),
+    currency: 'INR',
+    features: [
+      'Test ordering and lab reports',
+      'GST billing with PDF bill on WhatsApp',
+      'Report sharing on WhatsApp and email',
+      'Daily revenue summary',
+      'Purchase and consumables tracking'
+    ],
+    isActive: true
+  },
+  {
+    id: 'hospital_single',
+    name: 'Hospital / Clinic (Single Doctor)',
+    tagline: 'For a clinic or hospital with one doctor',
+    prices: priceSet(999),
     currency: 'INR',
     isPopular: true,
     features: [
-      'Multi-Specialty & Laboratory Support',
-      'Up to 10 Doctor & Staff Logins',
-      'FEFO Drug Inventory & Expiry Alerts (1y, 6m, 3m, 1m)',
-      'Direct WhatsApp Official PDF Invoices',
-      'Instant UPI QR & Direct Bank Settlement',
-      'Advanced Diagnostic Test Reports',
-      'Role-Based Staff Access Control',
-      'Priority Email & WhatsApp Support'
+      'OPD consultation and e-prescription',
+      'Pharmacy with FEFO stock and lab diagnostics',
+      'GST billing with PDF bill on WhatsApp',
+      'Customer dues, registers and returns',
+      'Daily financial summary'
     ],
     isActive: true
   },
   {
-    id: 'enterprise',
-    name: 'Polyclinic & Hospital ERP Suite',
-    tagline: 'For hospitals, healthcare chains & high-volume pharmacy networks',
-    prices: {
-      monthly: 1999,
-      quarterly: 5397, // 10% off (1799/mo)
-      annual: 19188    // 20% off (1599/mo - 2 months free)
-    },
+    id: 'hospital_multi',
+    name: 'Hospital (Multiple Doctors)',
+    tagline: 'For polyclinics and hospitals with several doctors',
+    prices: priceSet(1999),
     currency: 'INR',
     features: [
-      'Unlimited Branches & Departments',
-      'Unlimited Doctor & Admin Logins',
-      'Complete Purchase & Procurement Suite (RFQ, PO, GRN, 3-Way Match)',
-      'Automated Accounts Payable & Vendor Ledgers',
-      'Custom GSTIN & Drug License Configuration',
-      'Automated Daily Cloud Backups',
-      'Dedicated Account Manager & 24/7 Phone SLA'
+      'Everything in the single-doctor plan',
+      'Multiple doctors and departments',
+      'Purchase and procurement suite',
+      'Custom GSTIN and drug licence details',
+      'Priority support'
     ],
     isActive: true
   }

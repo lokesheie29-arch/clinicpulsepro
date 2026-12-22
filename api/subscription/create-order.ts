@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '../_types.js';
 import { requireUser, sendError, HttpError } from '../_lib/auth.js';
-import { priceFor } from '../_lib/plans.js';
+import { priceForLive } from '../_lib/plans.js';
 import { isSandboxPaymentsAllowed } from '../_lib/env.js';
 import { supabaseAdmin } from '../_lib/supabaseAdmin.js';
 
@@ -13,7 +13,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const user = await requireUser(req);
     const { planId, billingFrequency, clinicName, userPhone, gstin } = req.body || {};
 
-    const price = priceFor(String(planId), String(billingFrequency));
+    const price = await priceForLive(String(planId), String(billingFrequency));
     if (!price) throw new HttpError(400, 'Invalid plan or billing frequency.');
     const { baseAmount, gstAmount, totalAmount, amountInPaise } = price;
     const breakdown = { baseAmount, gstAmount, totalAmount };

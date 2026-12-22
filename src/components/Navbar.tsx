@@ -138,7 +138,7 @@ export const Navbar = ({
                 </SignInButton>
                 <button
                   onClick={() => {
-                    window.location.hash = 'checkout?plan=professional&billing=annual';
+                    window.location.hash = 'checkout?plan=hospital_single&billing=annual';
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
                   className="bg-gradient-to-r from-teal-600 via-teal-700 to-slate-900 text-white px-4 py-2 rounded-full font-bold hover:from-teal-700 hover:to-slate-800 transition-all text-xs shadow-sm flex items-center gap-1.5"

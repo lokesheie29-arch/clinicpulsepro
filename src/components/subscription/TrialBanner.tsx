@@ -23,7 +23,7 @@ export const TrialBanner: React.FC<TrialBannerProps> = ({ onUpgradeClick }) => {
     if (onUpgradeClick) {
       onUpgradeClick();
     } else {
-      window.location.hash = '#checkout?plan=professional&billing=annual';
+      window.location.hash = '#checkout?plan=hospital_single&billing=annual';
     }
   };
 

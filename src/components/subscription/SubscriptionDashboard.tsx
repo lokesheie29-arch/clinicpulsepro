@@ -44,7 +44,7 @@ export const SubscriptionDashboard: React.FC<SubscriptionDashboardProps> = ({
   const [isCancelling, setIsCancelling] = useState(false);
   const [cancelFeedback, setCancelFeedback] = useState<string | null>(null);
 
-  const activePlan = plans.find(p => p.id === (subscription?.planId || 'professional')) || plans[1];
+  const activePlan = plans.find(p => p.id === (subscription?.planId || 'hospital_single')) || plans[2];
 
   const handleUpgrade = (planId: string, freq: BillingFrequency = 'annual') => {
     if (onNavigateCheckout) {
@@ -128,7 +128,7 @@ export const SubscriptionDashboard: React.FC<SubscriptionDashboardProps> = ({
 
           <div className="flex flex-wrap items-center gap-3">
             <button
-              onClick={() => handleUpgrade('professional', 'annual')}
+              onClick={() => handleUpgrade('hospital_single', 'annual')}
               className="px-5 py-2.5 bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-sm rounded-xl transition-all shadow-md flex items-center gap-1.5"
             >
               <Sparkles className="w-4 h-4 fill-current" />
