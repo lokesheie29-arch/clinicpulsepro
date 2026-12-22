@@ -22,6 +22,7 @@ import { UserSubscription, SubscriptionStatus } from '../../types/subscription';
 import { 
   fetchAllSubscriptionsAdmin,
   extendTrialOnServer,
+  changeBusinessTypeAdmin,
   calculateRemainingDays
 } from '../../lib/subscriptionService';
 
@@ -54,6 +55,17 @@ export const AdminSubscriptionManager: React.FC = () => {
       setSubscriptions([]);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleBusinessTypeChange = async (target: UserSubscription, next: string) => {
+    if (next === target.orgType) return;
+    if (!window.confirm(`Change ${target.userEmail} from ${target.orgType} to ${next}? Their modules will change immediately.`)) return;
+    try {
+      const updated = await changeBusinessTypeAdmin(target.userId, next);
+      setSubscriptions(prev => prev.map(s => (s.userId === updated.userId ? updated : s)));
+    } catch (err: any) {
+      alert(err.message || 'Could not change the business type.');
     }
   };
 
@@ -256,6 +268,16 @@ export const AdminSubscriptionManager: React.FC = () => {
                         <p className="font-bold text-slate-900">{sub.clinicName}</p>
                         <p className="text-[11px] text-slate-500">{sub.userName}</p>
                         <p className="text-[10px] text-teal-600 font-mono">{sub.userEmail}</p>
+                        <select
+                          value={sub.orgType}
+                          onChange={(e) => handleBusinessTypeChange(sub, e.target.value)}
+                          className="mt-1 text-[10px] border border-slate-200 rounded-md px-1.5 py-0.5 bg-white text-slate-700"
+                          title={sub.orgTypeLocked ? 'Registered business type (admin can correct it)' : 'Not registered yet'}
+                        >
+                          <option value="hospital">Hospital</option>
+                          <option value="laboratory">Laboratory</option>
+                          <option value="pharmacy">Pharmacy</option>
+                        </select>
                       </td>
                       <td className="py-3.5 px-4">
                         {sub.status === 'active' ? (

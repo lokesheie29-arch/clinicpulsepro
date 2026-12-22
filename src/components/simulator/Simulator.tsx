@@ -18,9 +18,11 @@ import { LabDiagnostics } from './LabDiagnostics';
 import { ProcurementHub } from '../procurement/ProcurementHub';
 import { BillingHub } from '../billing/BillingHub';
 import { useAppState } from '../../context/AppStateContext';
+import { useSubscription } from '../../context/SubscriptionContext';
 
 export const Simulator = () => {
   const { orgType, resetDemoData } = useAppState();
+  const { isAdmin } = useSubscription();
 
   const getDefaultTab = () => {
     if (orgType === 'laboratory') return 'lab';
@@ -30,7 +32,9 @@ export const Simulator = () => {
 
   const [activeTab, setActiveTab] = useState(getDefaultTab());
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(null);
-  const [showAllModules, setShowAllModules] = useState(false);
+  const [showAllModulesRaw, setShowAllModules] = useState(false);
+  // Customers only get the modules of the business type they registered. Admins can preview everything.
+  const showAllModules = isAdmin && showAllModulesRaw;
 
   // Sync default tab when orgType switches
   useEffect(() => {
@@ -152,14 +156,14 @@ export const Simulator = () => {
         </div>
 
         <div className="flex items-center gap-3">
-          <button
+          {isAdmin && <button
             onClick={() => setShowAllModules(!showAllModules)}
             className="flex items-center space-x-2 text-xs font-semibold text-slate-600 hover:text-navy-900 transition-colors bg-white px-3.5 py-2 rounded-xl shadow-xs border border-slate-200"
             title="Toggle between organization-specific modules and the full ERP suite"
           >
             <SlidersHorizontal className="h-3.5 w-3.5 text-teal-600" />
             <span>{showAllModules ? 'Filter by Org Type' : 'Show All Modules (6)'}</span>
-          </button>
+          </button>}
 
           <button 
             onClick={resetDemoData}

@@ -26,6 +26,7 @@ import {
   Pill
 } from 'lucide-react';
 import { useAppState } from '../context/AppStateContext';
+import { useSubscription } from '../context/SubscriptionContext';
 import { LabTest, LabSubTest, OrgType } from '../types';
 
 interface StaffMember {
@@ -50,8 +51,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
   const [activeTab, setActiveTab] = useState<'hospital' | 'practitioner' | 'staff' | 'lab'>('hospital');
 
   // Organization Type Selection State
-  const [profileOrgType, setProfileOrgType] = useState<OrgType>(
-    (user?.unsafeMetadata?.orgType as OrgType) || orgType || 'hospital'
+  const { subscription: mySubscription } = useSubscription();
+  // The registered business type is read-only here; it cannot be switched from the profile.
+  const [profileOrgType] = useState<OrgType>(
+    (mySubscription?.orgTypeLocked ? mySubscription.orgType : (user?.unsafeMetadata?.orgType as OrgType)) || orgType || 'hospital'
   );
 
   // Practitioner Info
@@ -532,63 +535,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div
-                    onClick={() => setProfileOrgType('hospital')}
-                    className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
-                      profileOrgType === 'hospital'
-                        ? 'border-teal-500 bg-teal-50/40 ring-2 ring-teal-500/20'
-                        : 'border-slate-200 hover:border-slate-300 bg-white'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 mb-1.5">
-                      <div className="w-7 h-7 rounded-lg bg-teal-100 text-teal-700 flex items-center justify-center shrink-0">
-                        <Building2 className="h-4 w-4" />
-                      </div>
-                      <span className="text-xs font-bold text-slate-900 leading-tight">Hospital / Multispecialty</span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 leading-relaxed">
-                      For hospitals, multispecialty hospitals, clinics, and healthcare facilities.
-                    </p>
-                  </div>
-
-                  <div
-                    onClick={() => setProfileOrgType('laboratory')}
-                    className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
-                      profileOrgType === 'laboratory'
-                        ? 'border-purple-500 bg-purple-50/40 ring-2 ring-purple-500/20'
-                        : 'border-slate-200 hover:border-slate-300 bg-white'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 mb-1.5">
-                      <div className="w-7 h-7 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">
-                        <Microscope className="h-4 w-4" />
-                      </div>
-                      <span className="text-xs font-bold text-slate-900 leading-tight">Testing Laboratory</span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 leading-relaxed">
-                      For medical diagnostic laboratories, pathology labs, and clinical testing facilities.
-                    </p>
-                  </div>
-
-                  <div
-                    onClick={() => setProfileOrgType('pharmacy')}
-                    className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
-                      profileOrgType === 'pharmacy'
-                        ? 'border-amber-500 bg-amber-50/40 ring-2 ring-amber-500/20'
-                        : 'border-slate-200 hover:border-slate-300 bg-white'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 mb-1.5">
-                      <div className="w-7 h-7 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
-                        <Pill className="h-4 w-4" />
-                      </div>
-                      <span className="text-xs font-bold text-slate-900 leading-tight">Medical Store / Pharmacy</span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 leading-relaxed">
-                      For retail medical shops, pharmacies, chemist shops, and medicine dispensaries.
-                    </p>
-                  </div>
+                <div className="p-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 text-[11px] text-slate-600 leading-relaxed">
+                  Your business type was set when you registered, and it decides which modules and plans you can use.
+                  To change it, please contact support.
                 </div>
               </div>
 

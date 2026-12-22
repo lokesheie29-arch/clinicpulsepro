@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { OrgType } from '../types';
 import { useAppState } from '../context/AppStateContext';
+import { useSubscription } from '../context/SubscriptionContext';
 import confetti from 'canvas-confetti';
 
 interface OrgTypeSelectionModalProps {
@@ -46,6 +47,8 @@ export const OrgTypeSelectionModal: React.FC<OrgTypeSelectionModalProps> = ({
   const { orgType, setOrgType } = useAppState();
   const [selectedType, setSelectedType] = useState<OrgType>(orgType || 'hospital');
   const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { registerBusinessType } = useSubscription();
 
   if (!isOpen) return null;
 
@@ -107,7 +110,10 @@ export const OrgTypeSelectionModal: React.FC<OrgTypeSelectionModalProps> = ({
 
   const handleConfirm = async () => {
     setIsSaving(true);
+    setError(null);
     try {
+      // The server records the type once and refuses any later change.
+      await registerBusinessType(selectedType);
       setOrgType(selectedType);
       localStorage.setItem('clinicpulse_org_type_selected', 'true');
 
@@ -127,11 +133,9 @@ export const OrgTypeSelectionModal: React.FC<OrgTypeSelectionModalProps> = ({
       });
 
       onClose();
-    } catch (err) {
-      console.error('Failed to update organization type:', err);
-      // Still apply locally
-      setOrgType(selectedType);
-      onClose();
+    } catch (err: any) {
+      console.error('Failed to register organization type:', err);
+      setError(err?.message || 'Could not save your business type. Please try again.');
     } finally {
       setIsSaving(false);
     }
@@ -247,7 +251,7 @@ export const OrgTypeSelectionModal: React.FC<OrgTypeSelectionModalProps> = ({
         {/* Footer Actions */}
         <div className="p-5 border-t border-slate-100 bg-slate-50 flex items-center justify-between shrink-0">
           <p className="text-xs text-slate-500">
-            You can modify your organization type anytime in Profile Settings.
+            {error ? <span className="text-rose-600 font-semibold">{error}</span> : 'Choose carefully: your business type is fixed after this step and decides which modules and plans you can use. Contact support if you picked the wrong one.'}
           </p>
 
           <div className="flex items-center space-x-3">

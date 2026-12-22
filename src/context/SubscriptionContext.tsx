@@ -13,6 +13,7 @@ import {
   verifyPaymentOnServer,
   cancelSubscriptionOnServer,
   extendTrialOnServer,
+  registerBusinessTypeOnServer,
   evaluateSubscriptionStatus,
   calculateRemainingDays,
   getTrialWarningLevel
@@ -34,6 +35,8 @@ interface SubscriptionContextType {
   confirmPayment: (payment: { orderId: string; paymentId: string; signature?: string }) => Promise<UserSubscription>;
   extendTrial: (userId: string, days: number, reason: string) => Promise<UserSubscription>;
   cancelSubscription: (reason?: string) => Promise<UserSubscription>;
+  /** Registers the business type once; the server refuses any later change. */
+  registerBusinessType: (orgType: string) => Promise<UserSubscription>;
 }
 
 const SubscriptionContext = createContext<SubscriptionContextType | undefined>(undefined);
@@ -134,6 +137,12 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
     return updated;
   };
 
+  const handleRegisterBusinessType = async (orgType: string): Promise<UserSubscription> => {
+    const updated = await registerBusinessTypeOnServer(orgType);
+    setSubscription(updated);
+    return updated;
+  };
+
   return (
     <SubscriptionContext.Provider
       value={{
@@ -150,7 +159,8 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
         refreshSubscription: loadUserSub,
         confirmPayment,
         extendTrial: handleExtendTrial,
-        cancelSubscription: handleCancelSubscription
+        cancelSubscription: handleCancelSubscription,
+        registerBusinessType: handleRegisterBusinessType
       }}
     >
       {children}

@@ -1,5 +1,5 @@
 import { supabaseAdmin } from './supabaseAdmin.js';
-import { PERIOD_DAYS } from './plans.js';
+import { PERIOD_DAYS, PLAN_BUSINESS_TYPE } from './plans.js';
 import { HttpError, type AuthedUser } from './auth.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -169,7 +169,12 @@ export async function activateFromOrder(opts: {
     }
   };
 
+  // Buying a plan registers the business type if it was not chosen yet.
+  const planType = PLAN_BUSINESS_TYPE[order.plan_id];
+  const registerType = planType && !current?.org_type_locked ? { org_type: planType, org_type_locked: true } : {};
+
   const patch = {
+    ...registerType,
     status: 'active',
     plan_id: order.plan_id,
     billing_frequency: order.billing_frequency,
