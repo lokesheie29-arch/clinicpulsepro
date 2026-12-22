@@ -51,10 +51,11 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
   const [activeTab, setActiveTab] = useState<'hospital' | 'practitioner' | 'staff' | 'lab'>('hospital');
 
   // Organization Type Selection State
-  const { subscription: mySubscription } = useSubscription();
+  const { subscription: mySubscription, isAdmin } = useSubscription();
   // The registered business type is read-only here; it cannot be switched from the profile.
   const [profileOrgType] = useState<OrgType>(
-    (mySubscription?.orgTypeLocked ? mySubscription.orgType : (user?.unsafeMetadata?.orgType as OrgType)) || orgType || 'hospital'
+    // The admin keeps whatever business type they are currently previewing.
+    (isAdmin ? orgType : mySubscription?.orgTypeLocked ? mySubscription.orgType : (user?.unsafeMetadata?.orgType as OrgType)) || orgType || 'hospital'
   );
 
   // Practitioner Info
@@ -273,7 +274,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
           labNablLicense,
           labInCharge,
           labWorkingHours,
-          orgType: profileOrgType
+          orgType: mySubscription?.orgTypeLocked ? mySubscription.orgType : profileOrgType
         }
       });
 

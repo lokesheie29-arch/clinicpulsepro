@@ -32,7 +32,7 @@ import {
 const AppContent = () => {
   const { isSignedIn, user, isLoaded } = useUser();
   const { orgType, setOrgType } = useAppState();
-  const { canAccessApp, isTrialExpired, hasPaidAccess, subscription, loading: subLoading, registerBusinessType } = useSubscription();
+  const { canAccessApp, isTrialExpired, hasPaidAccess, subscription, loading: subLoading, registerBusinessType, isAdmin: isAdminUser } = useSubscription();
   const orgTypeLocked = !!subscription?.orgTypeLocked;
 
   const [showAdmin, setShowAdmin] = useState(false);
@@ -110,12 +110,13 @@ const AppContent = () => {
     }
   }, [isSignedIn, subLoading, subscription?.userId, orgTypeLocked, metaOrgType]);
 
-  // The registered type always wins over anything stored in the browser.
+  // The registered type always wins over anything stored in the browser, except for the
+  // admin, who can preview every business type (this never changes the saved record).
   useEffect(() => {
-    if (orgTypeLocked && subscription && subscription.orgType !== orgType) {
+    if (!isAdminUser && orgTypeLocked && subscription && subscription.orgType !== orgType) {
       setOrgType(subscription.orgType);
     }
-  }, [orgTypeLocked, subscription?.orgType, orgType]);
+  }, [isAdminUser, orgTypeLocked, subscription?.orgType, orgType]);
 
   // Fallback while Clerk auth state is initializing
   if (!isLoaded) {
@@ -259,6 +260,24 @@ const AppContent = () => {
                     <span>Subscription & Billing</span>
                   </button>
 
+                  {isAdminUser ? (
+                    <label
+                      className="bg-purple-500/20 text-purple-200 border border-purple-500/40 px-4 py-2.5 rounded-xl text-xs font-semibold backdrop-blur-sm flex items-center gap-2 shadow-sm"
+                      title="Admin preview: switch the whole app between business types. Your saved account type does not change."
+                    >
+                      <Sparkles className="h-4 w-4 text-purple-300" />
+                      <span>Admin view:</span>
+                      <select
+                        value={orgType}
+                        onChange={e => setOrgType(e.target.value as 'hospital' | 'laboratory' | 'pharmacy')}
+                        className="bg-transparent text-purple-100 font-bold focus:outline-none cursor-pointer"
+                      >
+                        <option className="text-slate-900" value="pharmacy">Pharmacy</option>
+                        <option className="text-slate-900" value="laboratory">Laboratory</option>
+                        <option className="text-slate-900" value="hospital">Hospital</option>
+                      </select>
+                    </label>
+                  ) : (
                   <div
                     className="bg-purple-500/20 text-purple-200 border border-purple-500/40 px-4 py-2.5 rounded-xl text-xs font-semibold backdrop-blur-sm flex items-center gap-2 shadow-sm"
                     title="Your business type was set at registration. Contact support to change it."
@@ -266,6 +285,7 @@ const AppContent = () => {
                     <Sparkles className="h-4 w-4 text-purple-300" />
                     <span>Facility Type: {orgType === 'laboratory' ? 'Lab' : orgType === 'pharmacy' ? 'Pharmacy' : 'Hospital'}</span>
                   </div>
+                  )}
 
                   <button
                     onClick={() => setShowImportWizard(true)}
