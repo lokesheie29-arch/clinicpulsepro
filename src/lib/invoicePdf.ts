@@ -2,6 +2,7 @@ import jsPDF from 'jspdf';
 import { EnhancedInvoice } from '../types/billing';
 import { numberToIndianWords } from './gstEngine';
 import { getWhatsAppStatus, sendBillAutomatically } from './whatsappAuto';
+import { uploadShopFile, openShopFileUrl, invoiceFilePath } from './shopFiles';
 
 const inr = (n: number) => `Rs ${n.toFixed(2)}`;
 
@@ -123,6 +124,18 @@ export const buildInvoicePdf = (inv: EnhancedInvoice): jsPDF => {
 };
 
 export const invoicePdfFileName = (inv: EnhancedInvoice) => `${inv.id.replace(/[^A-Za-z0-9._-]/g, '_')}.pdf`;
+
+/** Stores a PDF copy of the invoice in the shop's private storage (overwrites the earlier copy). */
+export const saveInvoicePdfCopy = (inv: EnhancedInvoice) =>
+  uploadShopFile('invoices', inv.id, buildInvoicePdf(inv).output('blob'), 'pdf', 'application/pdf');
+
+/** Brings the stored copy up to date (payments may have changed) and opens it in a new tab. */
+export const openSavedInvoiceCopy = async (inv: EnhancedInvoice) => {
+  await saveInvoicePdfCopy(inv);
+  const url = await openShopFileUrl(invoiceFilePath(inv.id));
+  if (!url) throw new Error('Could not open the saved copy.');
+  window.open(url, '_blank');
+};
 
 export const downloadInvoicePdf = (inv: EnhancedInvoice) => {
   buildInvoicePdf(inv).save(invoicePdfFileName(inv));

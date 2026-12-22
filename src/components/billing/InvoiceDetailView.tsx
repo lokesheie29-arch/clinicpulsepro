@@ -19,7 +19,7 @@ import {
   X
 } from 'lucide-react';
 import jsPDF from 'jspdf';
-import { sharePdfBillOnWhatsApp } from '../../lib/invoicePdf';
+import { sharePdfBillOnWhatsApp, openSavedInvoiceCopy } from '../../lib/invoicePdf';
 import html2canvas from 'html2canvas';
 import { useBilling } from '../../context/BillingContext';
 import { EnhancedInvoice, InvoicePaymentRecord } from '../../types/billing';
@@ -124,6 +124,11 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({
     }
   };
 
+  const handleOpenSavedCopy = async () => {
+    try { await openSavedInvoiceCopy(invoice); }
+    catch (e: any) { alert(e?.message || 'Could not open the saved copy.'); }
+  };
+
   // Submit Payment
   const handlePaymentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -212,6 +217,15 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({
           >
             <Download className="w-3.5 h-3.5" />
             <span>{isGeneratingPdf ? 'Generating...' : 'Download PDF'}</span>
+          </button>
+
+          <button
+            onClick={handleOpenSavedCopy}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl transition-colors border border-slate-200"
+            title="Open the PDF copy saved in your secure storage"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Saved copy</span>
           </button>
 
           <button
