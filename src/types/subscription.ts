@@ -9,11 +9,12 @@ export type SubscriptionStatus =
   | 'cancelled'
   | 'expired';
 
-export type BillingFrequency = 'monthly' | 'quarterly' | 'annual';
+export type BillingFrequency = 'monthly' | 'quarterly' | 'half_yearly' | 'annual';
 
 export interface PlanPricing {
   monthly: number;
-  quarterly: number; // e.g. 10% discount
+  quarterly: number; // 10% discount
+  half_yearly: number; // 15% discount
   annual: number;    // e.g. 20% discount (2 months free)
 }
 

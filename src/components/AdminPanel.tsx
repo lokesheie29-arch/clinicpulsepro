@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { ShieldAlert, Users, Key, CreditCard, Sparkles, Clock } from 'lucide-react';
 import { AdminSubscriptionManager } from './admin/AdminSubscriptionManager';
+import { PlanPriceManager } from './admin/PlanPriceManager';
 
 interface AdminPanelProps {
   onClose: () => void;
 }
 
 export const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
-  const [activeTab, setActiveTab] = useState<'subscriptions' | 'roles'>('subscriptions');
+  const [activeTab, setActiveTab] = useState<'subscriptions' | 'prices' | 'roles'>('subscriptions');
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -52,6 +53,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
           <span>30-Day Free Trials & Subscriptions</span>
         </button>
         <button
+          onClick={() => setActiveTab('prices')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+            activeTab === 'prices'
+              ? 'bg-slate-900 text-white shadow-md'
+              : 'text-slate-500 hover:text-slate-900 hover:bg-slate-100'
+          }`}
+        >
+          <Sparkles className="w-4 h-4 text-teal-400" />
+          <span>Plan Prices</span>
+        </button>
+        <button
           onClick={() => setActiveTab('roles')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
             activeTab === 'roles'
@@ -68,6 +80,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({ onClose }) => {
       {activeTab === 'subscriptions' && (
         <AdminSubscriptionManager />
       )}
+
+      {activeTab === 'prices' && <PlanPriceManager />}
 
       {/* Tab 2: User Roles */}
       {activeTab === 'roles' && (

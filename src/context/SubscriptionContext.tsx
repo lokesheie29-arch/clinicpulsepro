@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { fetchPlanPrices, withLivePrices } from '../lib/planPrices';
 import { useUser } from '@clerk/react';
 import {
   UserSubscription,
@@ -43,7 +44,10 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
   const [serverAllowsAccess, setServerAllowsAccess] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
-  const [plans] = useState<SubscriptionPlan[]>(DEFAULT_PLANS);
+  const [plans, setPlans] = useState<SubscriptionPlan[]>(DEFAULT_PLANS);
+  useEffect(() => {
+    fetchPlanPrices().then(prices => setPlans(withLivePrices(DEFAULT_PLANS, prices)));
+  }, []);
 
   // The server decides access (trial creation, expiry, admin). The browser only displays it.
   const loadUserSub = useCallback(async () => {

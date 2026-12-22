@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import crypto from 'crypto';
 import { verifyPaymentSignature, verifyWebhookSignature, feeBreakdown } from '../_lib/razorpay.js';
-import { priceFor } from '../_lib/plans.js';
+import { priceFor, PLAN_PRICES } from '../_lib/plans.js';
 import { evaluateStatus, canAccess } from '../_lib/subscriptions.js';
 
 const hmac = (secret: string, data: string) => crypto.createHmac('sha256', secret).update(data).digest('hex');
@@ -87,5 +87,23 @@ describe('evaluateStatus (server clock)', () => {
     expect(canAccess('trialing')).toBe(true);
     expect(canAccess('trial_expired')).toBe(false);
     expect(canAccess('expired')).toBe(false);
+  });
+});
+
+describe('plans by business type', () => {
+  it('half-yearly is 6 months at 15% off', () => {
+    expect(priceFor('pharmacy', 'half_yearly')?.baseAmount).toBe(2034);
+    expect(priceFor('hospital_single', 'half_yearly')?.baseAmount).toBe(5094);
+    expect(priceFor('hospital_multi', 'half_yearly')?.baseAmount).toBe(10194);
+  });
+  it('prices pharmacy and lab at 399 and single-doctor hospital at 999, GST on top', () => {
+    expect(priceFor('pharmacy', 'monthly')).toEqual({ baseAmount: 399, gstAmount: 72, totalAmount: 471, amountInPaise: 47100 });
+    expect(priceFor('laboratory', 'monthly')?.baseAmount).toBe(399);
+    expect(priceFor('hospital_single', 'monthly')?.baseAmount).toBe(999);
+    expect(priceFor('hospital_multi', 'annual')?.baseAmount).toBe(19188);
+  });
+  it('admin overrides win over defaults', () => {
+    const table = { ...PLAN_PRICES, pharmacy: { monthly: 299, quarterly: 800, half_yearly: 1500, annual: 2900 } };
+    expect(priceFor('pharmacy', 'monthly', table)?.baseAmount).toBe(299);
   });
 });

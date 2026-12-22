@@ -67,11 +67,11 @@ const AppContent = () => {
         if (qIndex !== -1) {
           const params = new URLSearchParams(fullHash.slice(qIndex + 1));
           setCheckoutParams({
-            plan: (params.get('plan') as PlanId) || 'professional',
+            plan: (params.get('plan') as PlanId) || 'hospital_single',
             billing: (params.get('billing') as BillingCycle) || 'annual'
           });
         } else {
-          setCheckoutParams({ plan: 'professional', billing: 'annual' });
+          setCheckoutParams({ plan: 'hospital_single', billing: 'annual' });
         }
         return;
       } else {
@@ -157,7 +157,7 @@ const AppContent = () => {
 
       {/* Trial Countdown & Warning Notification Banner */}
       <TrialBanner
-        onUpgradeClick={() => setCheckoutParams({ plan: 'professional', billing: 'annual' })}
+        onUpgradeClick={() => setCheckoutParams({ plan: 'hospital_single', billing: 'annual' })}
       />
 
       <main className="flex-grow">
