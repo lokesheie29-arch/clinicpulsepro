@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
+import { doctorsFromStaff } from '../../lib/businessProfile';
 import { Microscope, Search, Plus, Trash2, ArrowRight, CheckCircle, Share2, Mail, FileText } from 'lucide-react';
 import { useAppState } from '../../context/AppStateContext';
 import { LabTest, LabTestOrder, LabReport, PatientDetails } from '../../types';
@@ -9,19 +10,22 @@ import { calculateLineGst } from '../../lib/gstEngine';
 
 export const LabDiagnostics = ({ onSwitchTab }: { onSwitchTab: (tab: string) => void }) => {
   const { labTests, labReports, addLabReport, updateLabReport } = useAppState();
-  const { createInvoice, taxProfile } = useBilling();
+  const { createInvoice, taxProfile, staff } = useBilling();
   const { user } = useUser();
 
-  const labFacilityName =
-    (user?.unsafeMetadata?.labFacilityName as string) ||
-    localStorage.getItem('clinicpulse_lab_facility') ||
-    'CLINICPULSE PRO DIAGNOSTIC LABS';
-  const labInCharge =
-    (user?.unsafeMetadata?.labInCharge as string) ||
-    'Dr. Chief Pathologist, MD';
-  const labNabl =
-    (user?.unsafeMetadata?.labNablLicense as string) ||
-    'NABL Certified Diagnostics';
+  // Report header comes from the lab's own saved business details (Profile), not demo text.
+  const labFacilityName = taxProfile.businessName || 'Your Laboratory Name';
+  const labInCharge = taxProfile.labInCharge || '';
+  const labNabl = taxProfile.nablNo ? `NABL: ${taxProfile.nablNo}` : '';
+
+  // Referring doctors: the lab's own doctor list (Profile → Doctors & Staff), walk-in, or an outside doctor.
+  const referrers = useMemo(
+    () => doctorsFromStaff(staff.filter(s => s.role !== 'Pathologist')),
+    [staff]
+  );
+  const [referrerId, setReferrerId] = useState('');
+  const [extName, setExtName] = useState('');
+  const [extReg, setExtReg] = useState('');
   
   // Left Side: Ordering
   const [patient, setPatient] = useState<PatientDetails>({
@@ -62,10 +66,18 @@ export const LabDiagnostics = ({ onSwitchTab }: { onSwitchTab: (tab: string) => 
   const handleFinalizeOrder = () => {
     if (!patient.name || orderedTests.length === 0) return alert('Enter patient name and select tests.');
 
+    if (referrerId === 'ext' && !extName.trim()) return alert('Please enter the referring doctor\'s name.');
+    const picked = referrers.find(d => d.id === referrerId);
+    // Optional: left empty when the lab does not record a referring doctor.
+    const referredBy =
+      referrerId === 'ext' ? (extReg.trim() ? `${extName.trim()} (${extReg.trim()})` : extName.trim())
+      : picked ? `${picked.name}${picked.regNo ? ` (${picked.regNo})` : ''}` : undefined;
+
     const newReport: LabReport = {
       id: `LR-${Math.floor(1000 + Math.random() * 9000)}`,
       patient,
-      doctorId: 'doc-1', // Default or selected doctor
+      doctorId: referrerId,
+      referredBy,
       tests: orderedTests,
       date: new Date().toISOString(),
       status: 'Pending'
@@ -98,6 +110,7 @@ export const LabDiagnostics = ({ onSwitchTab }: { onSwitchTab: (tab: string) => 
         phone: patient.phone,
         state: taxProfile.state,
         stateCode: taxProfile.stateCode,
+        ...(referredBy ? { doctorName: referredBy } : {}),
         labOrderId: newReport.id
       },
       items: labItems,
@@ -108,6 +121,7 @@ export const LabDiagnostics = ({ onSwitchTab }: { onSwitchTab: (tab: string) => 
     // Reset form
     setPatient({ name: '', age: 0, gender: 'Male', phone: '', complaints: 'Lab Tests', bp: '', pulse: '', temp: '', spo2: '', weight: '' });
     setOrderedTests([]);
+    setReferrerId(''); setExtName(''); setExtReg('');
     setSelectedReportId(newReport.id);
   };
 
@@ -235,6 +249,25 @@ export const LabDiagnostics = ({ onSwitchTab }: { onSwitchTab: (tab: string) => 
             <input type="text" placeholder="Patient Name" value={patient.name} onChange={e => setPatient({...patient, name: e.target.value})} className="p-2 border border-slate-200 rounded-lg text-sm focus:ring-1 focus:ring-purple-500 outline-none" />
             <input type="text" placeholder="Phone (WhatsApp)" value={patient.phone} onChange={e => setPatient({...patient, phone: e.target.value})} className="p-2 border border-slate-200 rounded-lg text-sm focus:ring-1 focus:ring-purple-500 outline-none" />
           </div>
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Referred by doctor (optional)</label>
+            <select value={referrerId} onChange={e => setReferrerId(e.target.value)} className="w-full p-2 border border-slate-200 rounded-lg text-sm focus:ring-1 focus:ring-purple-500 outline-none bg-white">
+              <option value="">No referring doctor</option>
+              {referrers.map(d => (
+                <option key={d.id} value={d.id}>{d.name}{d.specialty && d.specialty !== 'Referring Doctor' ? ` — ${d.specialty}` : ''}{d.regNo ? ` [Reg: ${d.regNo}]` : ''}</option>
+              ))}
+              <option value="ext">Other doctor (not in my list)</option>
+            </select>
+            {referrers.length === 0 && (
+              <p className="text-[11px] text-slate-500 mt-1">Optional. To pick from a list, add doctors in Profile → Doctors &amp; Staff.</p>
+            )}
+            {referrerId === 'ext' && (
+              <div className="grid grid-cols-2 gap-3 mt-2">
+                <input type="text" placeholder="Doctor name" value={extName} onChange={e => setExtName(e.target.value)} className="p-2 border border-slate-200 rounded-lg text-sm outline-none" />
+                <input type="text" placeholder="Medical Council reg. no." value={extReg} onChange={e => setExtReg(e.target.value)} className="p-2 border border-slate-200 rounded-lg text-sm font-mono outline-none" />
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="relative mb-4">
@@ -310,7 +343,7 @@ export const LabDiagnostics = ({ onSwitchTab }: { onSwitchTab: (tab: string) => 
                 <div className="flex justify-between items-start">
                   <div>
                     <h1 className="text-2xl font-black text-navy-900 tracking-tight uppercase">{labFacilityName}</h1>
-                    <p className="text-sm text-slate-500 font-medium mt-1">{labInCharge} • {labNabl}</p>
+                    <p className="text-sm text-slate-500 font-medium mt-1">{[labInCharge, labNabl].filter(Boolean).join(' • ')}</p>
                   </div>
                   <div className="text-right">
                     <p className="text-sm font-bold text-navy-900">Report ID: {selectedReport.id}</p>
@@ -327,7 +360,9 @@ export const LabDiagnostics = ({ onSwitchTab }: { onSwitchTab: (tab: string) => 
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                   <div><span className="text-slate-500 text-xs block">Patient Name</span><span className="font-semibold text-navy-900">{selectedReport.patient.name}</span></div>
                   <div><span className="text-slate-500 text-xs block">Age / Gender</span><span className="font-semibold text-navy-900">{selectedReport.patient.age || '--'} Yrs / {selectedReport.patient.gender}</span></div>
-                  <div><span className="text-slate-500 text-xs block">Referred By</span><span className="font-semibold text-navy-900">Dr. Internal</span></div>
+                  {selectedReport.referredBy && (
+                    <div><span className="text-slate-500 text-xs block">Referred By</span><span className="font-semibold text-navy-900">{selectedReport.referredBy}</span></div>
+                  )}
                   <div><span className="text-slate-500 text-xs block">Phone</span><span className="font-semibold text-navy-900">{selectedReport.patient.phone || '--'}</span></div>
                 </div>
               </div>
