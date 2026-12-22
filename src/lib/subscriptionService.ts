@@ -211,7 +211,7 @@ export const cancelSubscriptionOnServer = async (reason?: string): Promise<UserS
 
 /** One-time registration of the business type. The server rejects any later change. */
 export const registerBusinessTypeOnServer = async (orgType: string): Promise<UserSubscription> => {
-  const data = await authedJson('/api/subscription/business-type', {
+  const data = await authedJson('/api/subscription/status', {
     method: 'POST',
     body: JSON.stringify({ orgType })
   });
@@ -220,7 +220,7 @@ export const registerBusinessTypeOnServer = async (orgType: string): Promise<Use
 
 /** Admin only: correct a customer's business type. */
 export const changeBusinessTypeAdmin = async (userId: string, orgType: string): Promise<UserSubscription> => {
-  const data = await authedJson('/api/admin/business-type', {
+  const data = await authedJson('/api/admin/subscriptions', {
     method: 'POST',
     body: JSON.stringify({ userId, orgType })
   });
