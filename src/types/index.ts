@@ -113,6 +113,8 @@ export interface LabReport {
   id: string;
   patient: PatientDetails;
   doctorId: string;
+  /** Name (and registration no.) of the referring doctor, as printed on the report. */
+  referredBy?: string;
   tests: LabTestOrder[];
   date: string;
   status: 'Pending' | 'Completed';
