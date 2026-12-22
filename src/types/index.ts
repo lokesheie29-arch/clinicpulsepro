@@ -1,3 +1,5 @@
+export type DrugSchedule = 'none' | 'H' | 'H1' | 'X';
+
 export interface Medicine {
   id: string;
   genericName: string;
@@ -11,6 +13,7 @@ export interface Medicine {
   expiryDate: string; // YYYY-MM-DD
   category: string;
   minStockAlert?: number; // Custom low stock threshold quantity
+  schedule?: DrugSchedule; // Drugs & Cosmetics Rules schedule (H / H1 / X need a prescription record)
 }
 
 export interface PrescriptionItem {

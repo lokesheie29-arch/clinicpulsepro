@@ -161,7 +161,7 @@ export const BillingDashboard: React.FC<BillingDashboardProps> = ({
             onClick={onNewInvoice}
             className="inline-flex items-center gap-1.5 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold rounded-2xl transition-all shadow-sm"
           >
-            <span>+ Create Invoice</span>
+            <span>+ New Bill</span>
           </button>
         </div>
       </div>

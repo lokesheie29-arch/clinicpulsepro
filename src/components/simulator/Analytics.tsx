@@ -2,9 +2,12 @@ import { useMemo } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { IndianRupee, TrendingUp, Users, Activity } from 'lucide-react';
 import { useAppState } from '../../context/AppStateContext';
+import { useBilling } from '../../context/BillingContext';
 
 export const Analytics = () => {
-  const { invoices, medicines } = useAppState();
+  const { medicines } = useAppState();
+  const { invoices: allInvoices } = useBilling();
+  const invoices = useMemo(() => allInvoices.filter(i => i.invoiceStatus === 'issued'), [allInvoices]);
 
   const metrics = useMemo(() => {
     let consultationIncome = 0;
@@ -13,13 +16,13 @@ export const Analytics = () => {
     let totalPatients = invoices.length;
 
     invoices.forEach(inv => {
-      consultationIncome += inv.consultationFee;
-      inv.prescriptionItems.forEach(item => {
-        pharmacySales += item.totalPrice;
-        // Find matching med to get COGS
-        const med = medicines.find(m => m.id === item.medicineId);
-        if (med) {
-          medicineCOGS += med.costPrice * item.quantity;
+      inv.items.forEach(item => {
+        if (item.category === 'pharmacy') {
+          pharmacySales += item.taxableAmount;
+          const med = medicines.find(m => m.id === item.medicineId);
+          if (med) medicineCOGS += med.costPrice * item.quantity;
+        } else {
+          consultationIncome += item.taxableAmount;
         }
       });
     });
