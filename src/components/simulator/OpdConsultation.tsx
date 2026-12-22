@@ -17,7 +17,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { useAppState } from '../../context/AppStateContext';
-import { doctors } from '../../data/mockData';
+import { doctorsFromStaff } from '../../lib/businessProfile';
 import { PrescriptionItem, PatientDetails } from '../../types';
 import { useBilling } from '../../context/BillingContext';
 import { buildCounterBillItems } from '../../lib/counterBill';
@@ -27,7 +27,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string) => void }) => {
   const { medicines, orgType } = useAppState();
-  const { createInvoice, taxProfile } = useBilling();
+  const { createInvoice, taxProfile, staff } = useBilling();
   const [payMode, setPayMode] = useState<'cash' | 'upi' | 'card' | 'due'>('cash');
   const [patientAddress, setPatientAddress] = useState('');
   const [isSending, setIsSending] = useState(false);
@@ -37,8 +37,14 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
     name: '', age: 0, gender: 'Male', phone: '', complaints: '', bp: '', pulse: '', temp: '', spo2: '', weight: ''
   });
 
-  // Doctor state - defaults to the first doctor for hospital, or doc-1 for pharmacy
-  const [doctorId, setDoctorId] = useState<string>(doctors[0]?.id || 'doc-1');
+  // The shop's own doctors (added in Profile), plus walk-in and outside-doctor choices.
+  const doctors = useMemo(() => {
+    const list: { id: string; name: string; specialty: string; regNo?: string }[] = doctorsFromStaff(staff);
+    if (isPharmacy) list.push({ id: 'doc-otc', name: 'Self Medication / OTC', specialty: 'Over The Counter (Direct Walk-in)', regNo: 'N/A' });
+    list.push({ id: 'doc-other', name: 'Other Prescribing Doctor (External)', specialty: 'Outside doctor / prescription', regNo: '' });
+    return list;
+  }, [staff, isPharmacy]);
+  const [doctorId, setDoctorId] = useState<string>('');
   const [customDoctorName, setCustomDoctorName] = useState('');
   const [customDoctorRegNo, setCustomDoctorRegNo] = useState('');
   const [rxSlipNumber, setRxSlipNumber] = useState('');
@@ -134,7 +140,7 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
   // Get active selected doctor details
   const selectedDoctorObj = useMemo(() => {
     return doctors.find(d => d.id === doctorId);
-  }, [doctorId]);
+  }, [doctorId, doctors]);
 
   const handleFinalize = async () => {
     if (isSending) return;
@@ -437,7 +443,7 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
                 }} 
                 className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none text-xs font-semibold text-navy-900"
               >
-                <option value="">-- Select Prescribing Doctor from List * --</option>
+                <option value="">-- Select {isPharmacy ? 'Prescribing' : 'Consulting'} Doctor from List * --</option>
                 {doctors.map(d => (
                   <option key={d.id} value={d.id}>
                     {d.name} — {d.specialty} {d.regNo && d.regNo !== 'N/A' ? `[Reg: ${d.regNo}]` : ''}
@@ -445,6 +451,12 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
                 ))}
               </select>
             </div>
+
+            {doctors.length <= (isPharmacy ? 2 : 1) && (
+              <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                No doctors added yet. Open <strong>Profile → Doctors &amp; Staff</strong> to add your doctors with their Medical Council numbers. Until then you can use the outside-doctor option.
+              </p>
+            )}
 
             {/* If External Doctor Selected */}
             {doctorId === 'doc-other' && (
