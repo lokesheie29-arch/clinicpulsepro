@@ -29,19 +29,10 @@ import { useAppState } from '../context/AppStateContext';
 import { useBilling } from '../context/BillingContext';
 import { BusinessDetailsForm } from './profile/BusinessDetailsForm';
 import { BusinessTaxProfile } from '../types/billing';
-import { loadBusinessProfile, saveBusinessProfile, StaffMember as SavedStaff } from '../lib/businessProfile';
+import { StaffMember, isDoctorRole } from '../lib/businessProfile';
 import { useSubscription } from '../context/SubscriptionContext';
 import { LabTest, LabSubTest, OrgType } from '../types';
 
-interface StaffMember {
-  id: string;
-  name: string;
-  role: string;
-  email: string;
-  phone: string;
-  staffId?: string;
-  department?: string;
-}
 
 interface ProfileModalProps {
   isOpen: boolean;
@@ -57,10 +48,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
   // Organization Type Selection State
   const { subscription: mySubscription, isAdmin } = useSubscription();
   // The registered business type is read-only here; it cannot be switched from the profile.
-  const [profileOrgType] = useState<OrgType>(
-    // The admin keeps whatever business type they are currently previewing.
-    (isAdmin ? orgType : mySubscription?.orgTypeLocked ? mySubscription.orgType : (user?.unsafeMetadata?.orgType as OrgType)) || orgType || 'hospital'
-  );
+  const profileOrgType: OrgType =
+    // The admin sees the business type they are currently previewing; everyone else sees the registered type.
+    (isAdmin ? orgType : mySubscription?.orgTypeLocked ? mySubscription.orgType : (user?.unsafeMetadata?.orgType as OrgType)) || orgType || 'hospital';
 
   // Practitioner Info
   const [firstName, setFirstName] = useState(user?.firstName || '');
@@ -70,15 +60,16 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
   const [regNumber, setRegNumber] = useState((user?.unsafeMetadata?.regNumber as string) || '');
 
   // Business details (printed on bills) live in the billing profile and are saved to the database.
-  const { taxProfile, updateTaxProfile } = useBilling();
+  const { taxProfile, updateTaxProfile, staff: staffList, saveStaff } = useBilling();
   const [draft, setDraft] = useState<BusinessTaxProfile>(taxProfile);
 
-  // Staff list (saved in the database together with the business details)
-  const [staffList, setStaffList] = useState<StaffMember[]>([]);
+  const [staffBusy, setStaffBusy] = useState(false);
+  const [newStaffRegNo, setNewStaffRegNo] = useState('');
+  const [newStaffSpecialty, setNewStaffSpecialty] = useState('');
 
   // New Staff Input Form
   const [newStaffName, setNewStaffName] = useState('');
-  const [newStaffRole, setNewStaffRole] = useState(profileOrgType === 'pharmacy' ? 'Pharmacist' : profileOrgType === 'laboratory' ? 'Lab Technician' : 'Doctor');
+  const [newStaffRole, setNewStaffRole] = useState('');
   const [newStaffEmail, setNewStaffEmail] = useState('');
   const [newStaffPhone, setNewStaffPhone] = useState('');
   const [newStaffId, setNewStaffId] = useState('');
@@ -100,47 +91,64 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
 
-  // Load the saved details and staff each time the screen opens.
+  // Load the saved details each time the screen opens.
   useEffect(() => {
     if (!isOpen) return;
     setDraft(taxProfile);
     setError('');
-    loadBusinessProfile()
-      .then(r => {
-        if (r) setStaffList(r.staff as StaffMember[]);
-        else {
-          const old = (user?.unsafeMetadata?.staffList as StaffMember[] | undefined) || [];
-          setStaffList(old.filter(x => !['st-1', 'st-2', 'st-3'].includes(x.id))); // never carry over the old demo staff
-        }
-      })
-      .catch(() => {});
   }, [isOpen]);
 
   if (!isOpen) return null;
 
   // Add staff
-  const handleAddStaff = (e: React.FormEvent) => {
+  const doctorRoleLabel = profileOrgType === 'pharmacy' ? 'Prescribing Doctor' : profileOrgType === 'laboratory' ? 'Referring Doctor' : 'Doctor';
+  const roleOptions =
+    profileOrgType === 'pharmacy'
+      ? ['Prescribing Doctor', 'Pharmacist', 'Pharmacy Assistant', 'Billing / Counter', 'Delivery']
+      : profileOrgType === 'laboratory'
+        ? ['Pathologist', 'Referring Doctor', 'Lab Technician', 'Phlebotomist', 'Receptionist / Billing']
+        : ['Doctor', 'Pharmacist', 'Lab Technician', 'Staff Nurse', 'Receptionist / Billing', 'Admin Assistant'];
+  const activeRole = roleOptions.includes(newStaffRole) ? newStaffRole : roleOptions[0];
+  const newIsDoctor = isDoctorRole(activeRole);
+
+  // Add a doctor / staff member. Saved to the database straight away.
+  const handleAddStaff = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newStaffName.trim()) return;
-
-    const newMember: StaffMember = {
+    if (newIsDoctor && !newStaffRegNo.trim()) {
+      setError('Please enter the Medical Council registration number of the doctor.');
+      return;
+    }
+    setError('');
+    const member: StaffMember = {
       id: `staff-${Date.now()}`,
       name: newStaffName.trim(),
-      role: newStaffRole,
+      role: activeRole,
       email: newStaffEmail.trim(),
       phone: newStaffPhone.trim(),
-      staffId: newStaffId.trim() || `EMP-${Math.floor(100 + Math.random() * 900)}`
+      staffId: newStaffId.trim() || undefined,
+      ...(newIsDoctor ? { regNo: newStaffRegNo.trim(), specialty: newStaffSpecialty.trim() || undefined } : {})
     };
-
-    setStaffList([...staffList, newMember]);
-    setNewStaffName('');
-    setNewStaffEmail('');
-    setNewStaffPhone('');
-    setNewStaffId('');
+    setStaffBusy(true);
+    try {
+      await saveStaff([...staffList, member]);
+      setNewStaffName(''); setNewStaffEmail(''); setNewStaffPhone(''); setNewStaffId(''); setNewStaffRegNo(''); setNewStaffSpecialty('');
+    } catch (err: any) {
+      setError(err?.message || 'Could not save. Please try again.');
+    } finally {
+      setStaffBusy(false);
+    }
   };
 
-  const handleRemoveStaff = (id: string) => {
-    setStaffList(staffList.filter(s => s.id !== id));
+  const handleRemoveStaff = async (id: string) => {
+    setStaffBusy(true);
+    try {
+      await saveStaff(staffList.filter(x => x.id !== id));
+    } catch (err: any) {
+      setError(err?.message || 'Could not remove. Please try again.');
+    } finally {
+      setStaffBusy(false);
+    }
   };
 
   // Lab Test handlers
@@ -227,7 +235,6 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
     setSuccess(false);
     try {
       await updateTaxProfile(draft); // database + browser copy + older screens
-      await saveBusinessProfile(user.id, { staff: staffList as SavedStaff[] });
       await user.update({
         firstName,
         lastName,
@@ -318,7 +325,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
                 }`}
               >
                 <Users className="h-3.5 w-3.5" />
-                <span>Staff Management ({staffList.length})</span>
+                <span>{profileOrgType === 'pharmacy' ? 'Prescribing Doctors & Staff' : 'Doctors & Staff'} ({staffList.length})</span>
               </button>
               <button
                 type="button"
@@ -597,19 +604,19 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
               <div className="bg-slate-50 border border-slate-200 p-5 rounded-2xl">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-navy-900 mb-3 flex items-center gap-2">
                   <Plus className="h-4 w-4 text-teal-600" />
-                  <span>Add New Staff Member</span>
+                  <span>{profileOrgType === 'pharmacy' ? 'Add Prescribing Doctor or Staff' : profileOrgType === 'laboratory' ? 'Add Doctor, Pathologist or Staff' : 'Add Doctor or Staff'}</span>
                 </h3>
 
                 <form onSubmit={handleAddStaff} className="space-y-3">
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">Staff Full Name</label>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">Full Name</label>
                       <input
                         type="text"
                         required
                         value={newStaffName}
                         onChange={e => setNewStaffName(e.target.value)}
-                        placeholder="e.g. Dr. Anand Verma"
+                        placeholder={newIsDoctor ? "e.g. Dr. Anand Verma, MBBS, MD" : "Full name"}
                         className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500 outline-none bg-white"
                       />
                     </div>
@@ -617,16 +624,11 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-600 mb-1">Role / Department</label>
                       <select
-                        value={newStaffRole}
+                        value={activeRole}
                         onChange={e => setNewStaffRole(e.target.value)}
                         className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500 outline-none bg-white"
                       >
-                        {(profileOrgType === 'pharmacy'
-                          ? ['Pharmacist', 'Pharmacy Assistant', 'Billing / Counter', 'Delivery', 'Admin Assistant']
-                          : profileOrgType === 'laboratory'
-                            ? ['Pathologist', 'Lab Technician', 'Phlebotomist', 'Receptionist / Billing', 'Admin Assistant']
-                            : ['Doctor', 'Pharmacist', 'Lab Technician', 'Staff Nurse', 'Receptionist / Billing', 'Admin Assistant']
-                        ).map(r => <option key={r} value={r}>{r}</option>)}
+                        {roleOptions.map(r => <option key={r} value={r}>{r}</option>)}
                       </select>
                     </div>
 
@@ -641,6 +643,32 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
                       />
                     </div>
                   </div>
+
+                  {newIsDoctor && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">Medical Council Reg. No. *</label>
+                        <input
+                          type="text"
+                          value={newStaffRegNo}
+                          onChange={e => setNewStaffRegNo(e.target.value)}
+                          placeholder="e.g. TMC-84920"
+                          className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500 outline-none bg-white"
+                        />
+                        <span className="text-[10px] text-slate-400 mt-1 block">Printed with the doctor's name on the bill and the Schedule H register.</span>
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">Speciality (optional)</label>
+                        <input
+                          type="text"
+                          value={newStaffSpecialty}
+                          onChange={e => setNewStaffSpecialty(e.target.value)}
+                          placeholder="e.g. General Medicine"
+                          className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500 outline-none bg-white"
+                        />
+                      </div>
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div>
@@ -672,7 +700,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
                       className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition-colors shadow-sm flex items-center gap-1.5"
                     >
                       <Plus className="h-4 w-4" />
-                      <span>Add to Directory</span>
+                      <span>{staffBusy ? 'Saving…' : newIsDoctor ? `Add ${doctorRoleLabel}` : 'Add to Directory'}</span>
                     </button>
                   </div>
                 </form>
@@ -681,11 +709,11 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
               {/* Staff Directory List */}
               <div>
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
-                  Registered Staff Directory ({staffList.length})
+                  Doctors & Staff ({staffList.length})
                 </h3>
 
                 {staffList.length === 0 ? (
-                  <p className="text-xs text-slate-400 italic">No staff members registered yet. Use the form above to add your clinic team.</p>
+                  <p className="text-xs text-slate-400 italic">No doctors or staff added yet. Add your doctors above; they appear in the doctor list when you make a bill.</p>
                 ) : (
                   <div className="divide-y divide-slate-100 border border-slate-200 rounded-2xl overflow-hidden bg-white">
                     {staffList.map((member) => (
@@ -700,6 +728,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
                               <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-slate-100 text-slate-700">
                                 {member.role}
                               </span>
+                              {member.regNo && (
+                                <span className="text-[10px] text-teal-700 font-mono">Reg: {member.regNo}</span>
+                              )}
                               {member.staffId && (
                                 <span className="text-[10px] text-slate-400 font-mono">
                                   #{member.staffId}
@@ -707,6 +738,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
                               )}
                             </div>
                             <div className="text-xs text-slate-500 flex items-center gap-3 mt-0.5">
+                              {member.specialty && <span>{member.specialty}</span>}
                               {member.email && <span>{member.email}</span>}
                               {member.phone && <span>• {member.phone}</span>}
                             </div>

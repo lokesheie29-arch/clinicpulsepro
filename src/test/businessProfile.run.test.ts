@@ -24,3 +24,17 @@ describe('business profile', () => {
     expect(stateCodeFromGstin('bad')).toBeNull();
   });
 });
+
+import { doctorsFromStaff, isDoctorRole } from '../lib/businessProfile';
+describe('doctor list from staff', () => {
+  it('lists only doctor roles, with their registration numbers', () => {
+    const list = doctorsFromStaff([
+      { id: 'a', name: 'Dr. A', role: 'Doctor', email: '', phone: '', regNo: 'TMC-1', specialty: 'ENT' },
+      { id: 'b', name: 'B', role: 'Pharmacist', email: '', phone: '' },
+      { id: 'c', name: 'Dr. C', role: 'Pathologist', email: '', phone: '' }
+    ]);
+    expect(list.map(d => d.id)).toEqual(['a', 'c']);
+    expect(list[0]).toMatchObject({ regNo: 'TMC-1', specialty: 'ENT' });
+    expect(isDoctorRole('Staff Nurse')).toBe(false);
+  });
+});

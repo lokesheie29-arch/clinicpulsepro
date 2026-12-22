@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { useUser } from '@clerk/react';
 import { useAppState } from './AppStateContext';
-import { EMPTY_BUSINESS_PROFILE, isDemoProfile, loadBusinessProfile, saveBusinessProfile, syncLegacyKeys } from '../lib/businessProfile';
+import { StaffMember, EMPTY_BUSINESS_PROFILE, isDemoProfile, loadBusinessProfile, saveBusinessProfile, syncLegacyKeys } from '../lib/businessProfile';
 import { 
   EnhancedInvoice, 
   CreditNote, 
@@ -62,6 +62,9 @@ interface BillingContextType {
   updateTaxProfile: (updated: Partial<BusinessTaxProfile>) => Promise<BusinessTaxProfile>;
   /** True once the saved business details have been loaded (so screens can tell "empty" from "not loaded yet"). */
   profileLoaded: boolean;
+  /** Doctors and staff of this business (saved in the database). */
+  staff: StaffMember[];
+  saveStaff: (list: StaffMember[]) => Promise<void>;
   syncFromOpdBill: (
     invoiceId: string,
     patient: any,
@@ -82,6 +85,7 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [creditNotes, setCreditNotes] = useState<CreditNote[]>([]);
   const [taxProfile, setTaxProfile] = useState<BusinessTaxProfile>(EMPTY_BUSINESS_PROFILE(getCurrentFinancialYear()));
   const [profileLoaded, setProfileLoaded] = useState(false);
+  const [staff, setStaff] = useState<StaffMember[]>([]);
   const [auditLogs, setAuditLogs] = useState<FinancialAuditLog[]>([]);
   const [selectedInvoice, setSelectedInvoice] = useState<EnhancedInvoice | null>(null);
 
@@ -106,6 +110,7 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setTaxProfile(storedProfile);
     try {
       const remote = user?.id ? await loadBusinessProfile() : null;
+      if (remote) setStaff(remote.staff);
       if (remote && Object.keys(remote.profile).length > 0) {
         storedProfile = { ...blank, ...remote.profile };
         saveTaxProfileToStorage(storedProfile);
@@ -488,6 +493,12 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   // Update business tax configuration profile
+  const saveStaff = async (list: StaffMember[]) => {
+    if (!user?.id) throw new Error('Please sign in again.');
+    await saveBusinessProfile(user.id, { staff: list });
+    setStaff(list);
+  };
+
   const updateTaxProfile = async (updated: Partial<BusinessTaxProfile>): Promise<BusinessTaxProfile> => {
     const merged: BusinessTaxProfile = {
       ...taxProfile,
@@ -643,6 +654,8 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
         issueCreditNote,
         updateTaxProfile,
         profileLoaded,
+        staff,
+        saveStaff,
         syncFromOpdBill,
         refreshBillingData: loadData
       }}
