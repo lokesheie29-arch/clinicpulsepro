@@ -66,13 +66,12 @@ export const LabDiagnostics = ({ onSwitchTab }: { onSwitchTab: (tab: string) => 
   const handleFinalizeOrder = () => {
     if (!patient.name || orderedTests.length === 0) return alert('Enter patient name and select tests.');
 
-    if (!referrerId) return alert('Please choose the referring doctor, or "Self / Walk-in".');
     if (referrerId === 'ext' && !extName.trim()) return alert('Please enter the referring doctor\'s name.');
     const picked = referrers.find(d => d.id === referrerId);
+    // Optional: left empty when the lab does not record a referring doctor.
     const referredBy =
-      referrerId === 'self' ? 'Self / Walk-in'
-      : referrerId === 'ext' ? (extReg.trim() ? `${extName.trim()} (${extReg.trim()})` : extName.trim())
-      : picked ? `${picked.name}${picked.regNo ? ` (${picked.regNo})` : ''}` : 'Self / Walk-in';
+      referrerId === 'ext' ? (extReg.trim() ? `${extName.trim()} (${extReg.trim()})` : extName.trim())
+      : picked ? `${picked.name}${picked.regNo ? ` (${picked.regNo})` : ''}` : undefined;
 
     const newReport: LabReport = {
       id: `LR-${Math.floor(1000 + Math.random() * 9000)}`,
@@ -111,7 +110,7 @@ export const LabDiagnostics = ({ onSwitchTab }: { onSwitchTab: (tab: string) => 
         phone: patient.phone,
         state: taxProfile.state,
         stateCode: taxProfile.stateCode,
-        doctorName: referredBy,
+        ...(referredBy ? { doctorName: referredBy } : {}),
         labOrderId: newReport.id
       },
       items: labItems,
@@ -251,17 +250,16 @@ export const LabDiagnostics = ({ onSwitchTab }: { onSwitchTab: (tab: string) => 
             <input type="text" placeholder="Phone (WhatsApp)" value={patient.phone} onChange={e => setPatient({...patient, phone: e.target.value})} className="p-2 border border-slate-200 rounded-lg text-sm focus:ring-1 focus:ring-purple-500 outline-none" />
           </div>
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Referred by doctor *</label>
+            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Referred by doctor (optional)</label>
             <select value={referrerId} onChange={e => setReferrerId(e.target.value)} className="w-full p-2 border border-slate-200 rounded-lg text-sm focus:ring-1 focus:ring-purple-500 outline-none bg-white">
-              <option value="">-- Select referring doctor --</option>
-              <option value="self">Self / Walk-in</option>
+              <option value="">No referring doctor</option>
               {referrers.map(d => (
                 <option key={d.id} value={d.id}>{d.name}{d.specialty && d.specialty !== 'Referring Doctor' ? ` — ${d.specialty}` : ''}{d.regNo ? ` [Reg: ${d.regNo}]` : ''}</option>
               ))}
               <option value="ext">Other doctor (not in my list)</option>
             </select>
             {referrers.length === 0 && (
-              <p className="text-[11px] text-amber-700 mt-1">No doctors added yet. Add them in Profile → Doctors &amp; Staff.</p>
+              <p className="text-[11px] text-slate-500 mt-1">Optional. To pick from a list, add doctors in Profile → Doctors &amp; Staff.</p>
             )}
             {referrerId === 'ext' && (
               <div className="grid grid-cols-2 gap-3 mt-2">
@@ -362,7 +360,9 @@ export const LabDiagnostics = ({ onSwitchTab }: { onSwitchTab: (tab: string) => 
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                   <div><span className="text-slate-500 text-xs block">Patient Name</span><span className="font-semibold text-navy-900">{selectedReport.patient.name}</span></div>
                   <div><span className="text-slate-500 text-xs block">Age / Gender</span><span className="font-semibold text-navy-900">{selectedReport.patient.age || '--'} Yrs / {selectedReport.patient.gender}</span></div>
-                  <div><span className="text-slate-500 text-xs block">Referred By</span><span className="font-semibold text-navy-900">{selectedReport.referredBy || 'Self / Walk-in'}</span></div>
+                  {selectedReport.referredBy && (
+                    <div><span className="text-slate-500 text-xs block">Referred By</span><span className="font-semibold text-navy-900">{selectedReport.referredBy}</span></div>
+                  )}
                   <div><span className="text-slate-500 text-xs block">Phone</span><span className="font-semibold text-navy-900">{selectedReport.patient.phone || '--'}</span></div>
                 </div>
               </div>
