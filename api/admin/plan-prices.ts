@@ -20,11 +20,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const b = (req.body || {}) as Record<string, any>;
       const planId = String(b.planId || '');
       if (!(SELLABLE_PLAN_IDS as readonly string[]).includes(planId)) throw new HttpError(400, 'Unknown plan.');
-      if (!isPrice(b.monthly, 1_000_000) || !isPrice(b.quarterly, 3_000_000) || !isPrice(b.annual, 12_000_000)) {
+      if (!isPrice(b.monthly, 1_000_000) || !isPrice(b.quarterly, 3_000_000) || !isPrice(b.half_yearly, 6_000_000) || !isPrice(b.annual, 12_000_000)) {
         throw new HttpError(400, 'Prices must be whole rupees greater than 0.');
       }
       const { error } = await supabaseAdmin().from('plan_prices').upsert({
-        plan_id: planId, monthly: b.monthly, quarterly: b.quarterly, annual: b.annual,
+        plan_id: planId, monthly: b.monthly, quarterly: b.quarterly, half_yearly: b.half_yearly, annual: b.annual,
         updated_at: new Date().toISOString(), updated_by: admin.email
       });
       if (error) throw new HttpError(500, 'Could not save prices.');

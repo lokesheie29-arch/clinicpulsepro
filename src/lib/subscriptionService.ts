@@ -10,6 +10,7 @@ import { authedJson } from './api';
 const priceSet = (monthly: number) => ({
   monthly,
   quarterly: Math.round(monthly * 0.9) * 3, // 10% off
+  half_yearly: Math.round(monthly * 0.85) * 6, // 15% off
   annual: Math.round(monthly * 0.8) * 12    // 20% off
 });
 

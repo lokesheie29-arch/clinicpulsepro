@@ -109,6 +109,19 @@ export const TrialExpiredLock: React.FC<TrialExpiredLockProps> = ({
               </span>
             </button>
             <button
+              onClick={() => setSelectedFreq('half_yearly')}
+              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all relative ${
+                selectedFreq === 'half_yearly'
+                  ? 'bg-teal-600 text-white shadow-md'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Half-Yearly
+              <span className="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-teal-400/20 text-teal-300">
+                15% OFF
+              </span>
+            </button>
+            <button
               onClick={() => setSelectedFreq('annual')}
               className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all relative ${
                 selectedFreq === 'annual'
@@ -131,6 +144,8 @@ export const TrialExpiredLock: React.FC<TrialExpiredLockProps> = ({
             const monthlyEquivalent =
               selectedFreq === 'annual'
                 ? Math.round(price / 12)
+                : selectedFreq === 'half_yearly'
+                ? Math.round(price / 6)
                 : selectedFreq === 'quarterly'
                 ? Math.round(price / 3)
                 : price;
@@ -163,7 +178,7 @@ export const TrialExpiredLock: React.FC<TrialExpiredLockProps> = ({
                     </div>
                     {selectedFreq !== 'monthly' && (
                       <p className="text-xs text-teal-400 mt-1 font-medium">
-                        Billed ₹{price.toLocaleString('en-IN')} {selectedFreq === 'annual' ? 'yearly' : 'quarterly'} (+ 18% GST)
+                        Billed ₹{price.toLocaleString('en-IN')} {selectedFreq === 'annual' ? 'yearly' : selectedFreq === 'half_yearly' ? 'half-yearly' : 'quarterly'} (+ 18% GST)
                       </p>
                     )}
                   </div>

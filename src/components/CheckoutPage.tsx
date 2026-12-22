@@ -27,6 +27,7 @@ interface PlanDetails {
   tagline: string;
   monthlyPrice: number;
   quarterlyPrice: number;     // 10% off
+  halfYearlyPrice: number;    // 15% off
   annualMonthlyPrice: number; // 20% off
   annualPrice: number;        // total annual
   popular?: boolean;
@@ -39,6 +40,7 @@ const toDetails = (p: SubscriptionPlan): PlanDetails => ({
   tagline: p.tagline,
   monthlyPrice: p.prices.monthly,
   quarterlyPrice: p.prices.quarterly,
+  halfYearlyPrice: p.prices.half_yearly,
   annualMonthlyPrice: Math.round(p.prices.annual / 12),
   annualPrice: p.prices.annual,
   popular: p.isPopular,
@@ -96,6 +98,8 @@ export const CheckoutPage = ({
   let baseAmount = plan.monthlyPrice;
   if (billingCycle === 'quarterly') {
     baseAmount = plan.quarterlyPrice;
+  } else if (billingCycle === 'half_yearly') {
+    baseAmount = plan.halfYearlyPrice;
   } else if (billingCycle === 'annual') {
     baseAmount = plan.annualPrice;
   }
@@ -398,6 +402,19 @@ export const CheckoutPage = ({
               </span>
             </button>
             <button
+              onClick={() => setBillingCycle('half_yearly')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
+                billingCycle === 'half_yearly'
+                  ? 'bg-teal-700 text-white shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <span>Half-Yearly</span>
+              <span className="bg-teal-200 text-teal-900 text-[10px] font-black px-1.5 py-0.5 rounded-full">
+                15% OFF
+              </span>
+            </button>
+            <button
               onClick={() => setBillingCycle('annual')}
               className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
                 billingCycle === 'annual'
@@ -566,6 +583,8 @@ export const CheckoutPage = ({
                         ₹
                         {billingCycle === 'annual'
                           ? p.annualMonthlyPrice
+                          : billingCycle === 'half_yearly'
+                          ? Math.round(p.halfYearlyPrice / 6)
                           : billingCycle === 'quarterly'
                           ? Math.round(p.quarterlyPrice / 3)
                           : p.monthlyPrice}
@@ -603,7 +622,7 @@ export const CheckoutPage = ({
             <div className="space-y-3 text-xs">
               <div className="flex justify-between text-slate-600">
                 <span>
-                  Base License ({billingCycle === 'annual' ? '12 Months' : billingCycle === 'quarterly' ? '3 Months' : '1 Month'}):
+                  Base License ({billingCycle === 'annual' ? '12 Months' : billingCycle === 'half_yearly' ? '6 Months' : billingCycle === 'quarterly' ? '3 Months' : '1 Month'}):
                 </span>
                 <span className="font-bold text-slate-900">₹{baseAmount.toLocaleString('en-IN')}</span>
               </div>
@@ -614,6 +633,15 @@ export const CheckoutPage = ({
                     <BadgePercent className="w-4 h-4" /> Annual Discount (20% Off):
                   </span>
                   <span>- ₹{((plan.monthlyPrice * 12) - plan.annualPrice).toLocaleString('en-IN')}</span>
+                </div>
+              )}
+
+              {billingCycle === 'half_yearly' && (
+                <div className="flex justify-between text-teal-700 font-semibold bg-teal-50 px-3 py-2 rounded-xl">
+                  <span className="flex items-center gap-1">
+                    <BadgePercent className="w-4 h-4" /> Half-Yearly Discount (15% Off):
+                  </span>
+                  <span>- ₹{((plan.monthlyPrice * 6) - plan.halfYearlyPrice).toLocaleString('en-IN')}</span>
                 </div>
               )}
 
