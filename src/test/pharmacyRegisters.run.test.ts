@@ -29,11 +29,12 @@ describe('customer dues', () => {
 });
 
 describe('counter bill items', () => {
-  it('prices medicines with GST and exempts consultation', () => {
+  it('treats medicine price as GST-inclusive and exempts consultation', () => {
     const items = buildCounterBillItems([{ id: 'p', medicineId: 'm1', medicineName: 'X', batchNo: 'b', expiryDate: '', hsn: '3004', dosage: '', durationDays: 1, quantity: 2, pricePerUnit: 100, totalPrice: 200, gstRate: 12 } as any], 300);
     expect(items[0].totalTax).toBe(0);
     expect(items[0].totalAmount).toBe(300);
-    expect(items[1].totalTax).toBe(24);
-    expect(items[1].totalAmount).toBe(224);
+    expect(items[1].totalAmount).toBe(200);
+    expect(items[1].totalTax).toBe(21.43);
+    expect(items[1].taxableAmount).toBe(178.57);
   });
 });

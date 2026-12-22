@@ -192,6 +192,7 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
           prescriptionId: rxSlipNumber.trim() || undefined
         },
         items,
+        priceType: 'inclusive',
         invoiceStatus: 'issued',
         amountPaid: paidNow,
         payments: paidNow > 0 ? [{
@@ -693,7 +694,7 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
                   <span className="text-base font-extrabold text-navy-900">
                     ₹{(
                       (isPharmacy ? 0 : consultationFee) + 
-                      prescriptions.reduce((a, p) => a + p.totalPrice + ((p.totalPrice * p.gstRate) / 100), 0)
+                      prescriptions.reduce((a, p) => a + p.totalPrice, 0)
                     ).toFixed(2)}
                   </span>
                 </div>

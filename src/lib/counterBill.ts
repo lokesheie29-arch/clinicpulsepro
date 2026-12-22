@@ -4,7 +4,7 @@ import { calculateLineGst } from './gstEngine';
 
 const VALID_RATES = [0, 5, 12, 18, 28];
 
-/** Turn counter-bill medicines (and an optional consultation fee) into GST invoice lines. */
+/** Medicine prices are MRP (GST included); GST is carved out of the price. Turn counter-bill medicines (and an optional consultation fee) into GST invoice lines. */
 export const buildCounterBillItems = (
   prescriptions: PrescriptionItem[],
   consultationFee: number,
@@ -16,7 +16,7 @@ export const buildCounterBillItems = (
   if (consultationFee > 0) {
     const c = calculateLineGst({
       unitPrice: consultationFee, quantity: 1, discountAmount: 0,
-      gstRate: 0, isInterState, priceType: 'exclusive', treatment: 'exempt'
+      gstRate: 0, isInterState, priceType: 'inclusive', treatment: 'exempt'
     });
     items.push({
       id: `item-cons-${stamp}`,
@@ -40,7 +40,7 @@ export const buildCounterBillItems = (
       discountAmount: p.discountAmount || 0,
       gstRate: rate,
       isInterState,
-      priceType: 'exclusive',
+      priceType: 'inclusive',
       treatment: 'taxable'
     });
     items.push({
