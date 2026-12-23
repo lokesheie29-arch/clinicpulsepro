@@ -10,6 +10,7 @@ import { OrgTypeSelectionModal } from './components/OrgTypeSelectionModal';
 import { LegalModal, LegalTab } from './components/LegalModal';
 import { CheckoutPage, PlanId, BillingCycle } from './components/CheckoutPage';
 import { AdminPanel } from './components/AdminPanel';
+import { OfflineBanner } from './components/pwa/OfflineBanner';
 import { TrialBanner } from './components/subscription/TrialBanner';
 import { TrialExpiredLock } from './components/subscription/TrialExpiredLock';
 import { SubscriptionDashboard } from './components/subscription/SubscriptionDashboard';
@@ -164,6 +165,8 @@ const AppContent = () => {
         showLandingPage={showLandingPage}
         onToggleLandingPage={() => setShowLandingPage(!showLandingPage)}
       />
+
+      <OfflineBanner />
 
       {/* Trial Countdown & Warning Notification Banner */}
       <TrialBanner

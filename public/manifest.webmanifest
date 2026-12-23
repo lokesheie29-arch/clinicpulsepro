@@ -1,0 +1,14 @@
+{
+  "name": "ClinicPulse Pro",
+  "short_name": "ClinicPulse",
+  "description": "Billing, stock and lab software for pharmacies, labs and hospitals",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0d9488",
+  "icons": [
+    { "src": "/logo.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" },
+    { "src": "/logo.png", "sizes": "1024x1024", "type": "image/png", "purpose": "maskable" }
+  ]
+}

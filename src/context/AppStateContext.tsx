@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { Medicine, Invoice, LabTest, LabReport, OrgType } from '../types';
 import { initialMedicines, initialInvoices, initialLabTests, initialLabReports } from '../data/mockData';
 import { supabase } from '../lib/supabase';
+import { syncWrite } from '../lib/syncQueue';
 
 interface AppStateContextType {
   medicines: Medicine[];
@@ -153,7 +154,7 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const addInvoice = (invoice: Invoice) => {
     setInvoices(prev => [invoice, ...prev]);
-    supabase.from('invoices').insert({
+    syncWrite('invoices', 'insert', {
       id: invoice.id,
       patient_name: invoice.patient.name,
       patient_phone: invoice.patient.phone,
@@ -169,14 +170,12 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       total_amount: invoice.totalAmount,
       payment_status: invoice.paymentStatus,
       created_at: invoice.date
-    }).then(({ error }) => {
-      if (error) console.error('Failed to sync invoice to Supabase:', error.message);
     });
   };
 
   const addMedicine = (med: Medicine) => {
     setMedicines(prev => [...prev, med]);
-    supabase.from('medicines').insert({
+    syncWrite('medicines', 'insert', {
       id: med.id,
       generic_name: med.genericName,
       brand_name: med.brandName,
@@ -189,8 +188,6 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       expiry_date: med.expiryDate,
       category: med.category,
       schedule: med.schedule || 'none'
-    }).then(({ error }) => {
-      if (error) console.error('Failed to sync medicine to Supabase:', error.message);
     });
   };
 
@@ -200,26 +197,22 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const addLabReport = (report: LabReport) => {
     setLabReports(prev => [report, ...prev]);
-    supabase.from('lab_reports').insert({
+    syncWrite('lab_reports', 'insert', {
       id: report.id,
       patient: report.patient,
       doctor_id: report.doctorId,
       tests: report.tests,
       status: report.status,
       date: report.date
-    }).then(({ error }) => {
-      if (error) console.error('Failed to sync lab report to Supabase:', error.message);
     });
   };
 
   const updateLabReport = (reportId: string, updatedReport: LabReport) => {
     setLabReports(prev => prev.map(rep => rep.id === reportId ? updatedReport : rep));
-    supabase.from('lab_reports').update({
+    syncWrite('lab_reports', 'update', {
       tests: updatedReport.tests,
       status: updatedReport.status
-    }).eq('id', reportId).then(({ error }) => {
-      if (error) console.error('Failed to update lab report in Supabase:', error.message);
-    });
+    }, { id: reportId });
   };
 
   const addLabTest = (test: LabTest) => {
@@ -236,18 +229,16 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const updateInvoicePaymentStatus = (id: string, status: 'Pending' | 'Paid') => {
     setInvoices(prev => prev.map(inv => inv.id === id ? { ...inv, paymentStatus: status } : inv));
-    supabase.from('invoices').update({
+    syncWrite('invoices', 'update', {
       payment_status: status
-    }).eq('id', id).then(({ error }) => {
-      if (error) console.error('Failed to update invoice payment status in Supabase:', error.message);
-    });
+    }, { id: id });
   };
 
   const updateMedicineStock = (id: string, qtyToDeduct: number) => {
     setMedicines(prev => prev.map(med => {
       if (med.id === id) {
         const newStock = Math.max(0, med.stock - qtyToDeduct);
-        supabase.from('medicines').update({ stock: newStock }).eq('id', id).then();
+        syncWrite('medicines', 'update', { stock: newStock }, { id: id });
         return { ...med, stock: newStock };
       }
       return med;
@@ -258,7 +249,7 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setMedicines(prev => prev.map(med => {
       if (med.id === id) {
         const newStock = med.stock + qtyToAdd;
-        supabase.from('medicines').update({ stock: newStock }).eq('id', id).then();
+        syncWrite('medicines', 'update', { stock: newStock }, { id: id });
         return { ...med, stock: newStock };
       }
       return med;
@@ -267,7 +258,7 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const bulkAddMedicines = (newMeds: Medicine[]) => {
     setMedicines(prev => [...newMeds, ...prev]);
-    supabase.from('medicines').insert(newMeds.map(med => ({
+    syncWrite('medicines', 'insert', newMeds.map(med => ({
       id: med.id,
       generic_name: med.genericName,
       brand_name: med.brandName,
@@ -280,12 +271,12 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       expiry_date: med.expiryDate,
       category: med.category,
       schedule: med.schedule || 'none'
-    }))).then();
+    })));
   };
 
   const bulkAddInvoices = (newInvs: Invoice[]) => {
     setInvoices(prev => [...newInvs, ...prev]);
-    supabase.from('invoices').insert(newInvs.map(invoice => ({
+    syncWrite('invoices', 'insert', newInvs.map(invoice => ({
       id: invoice.id,
       patient_name: invoice.patient.name,
       patient_phone: invoice.patient.phone,
@@ -301,7 +292,7 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       total_amount: invoice.totalAmount,
       payment_status: invoice.paymentStatus,
       created_at: invoice.date
-    }))).then();
+    })));
   };
 
   const setOrgType = (type: OrgType) => {
