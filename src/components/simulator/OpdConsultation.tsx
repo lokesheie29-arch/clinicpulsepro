@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { 
   Search, 
   Trash2, 
@@ -14,7 +14,8 @@ import {
   ChevronDown,
   ChevronUp,
   Stethoscope,
-  Sparkles
+  Sparkles,
+  ScanLine
 } from 'lucide-react';
 import { useAppState } from '../../context/AppStateContext';
 import { doctorsFromStaff } from '../../lib/businessProfile';
@@ -22,15 +23,18 @@ import { PrescriptionItem, PatientDetails } from '../../types';
 import { useBilling } from '../../context/BillingContext';
 import { buildCounterBillItems } from '../../lib/counterBill';
 import { calculateInvoiceSummary } from '../../lib/gstEngine';
-import { sharePdfBillOnWhatsApp, lastAutoSendError } from '../../lib/invoicePdf';
+import { BarcodeScannerModal } from './BarcodeScannerModal';
 import { v4 as uuidv4 } from 'uuid';
 
 export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string) => void }) => {
-  const { medicines, orgType } = useAppState();
+  const { medicines, orgType, updateMedicine } = useAppState();
   const { createInvoice, taxProfile, staff } = useBilling();
   const [payMode, setPayMode] = useState<'cash' | 'upi' | 'card' | 'due'>('cash');
   const [patientAddress, setPatientAddress] = useState('');
   const [isSending, setIsSending] = useState(false);
+  const [showScanner, setShowScanner] = useState(false);
+  const [unknownCode, setUnknownCode] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
   const isPharmacy = orgType === 'pharmacy';
 
   const [patient, setPatient] = useState<PatientDetails>({
@@ -68,13 +72,20 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
     return medicines.filter(m =>
       m.brandName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       m.genericName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      m.batchNo.toLowerCase().includes(searchQuery.toLowerCase())
+      m.batchNo.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (m.barcode || '').toLowerCase().includes(searchQuery.toLowerCase())
     );
   }, [searchQuery, medicines]);
 
   const addPrescription = (medId: string) => {
     const med = medicines.find(m => m.id === medId);
     if (!med) return;
+
+    // A scanned code the shop has not seen before: link it to the medicine just picked, once.
+    if (unknownCode) {
+      updateMedicine(med.id, { barcode: unknownCode });
+      setUnknownCode('');
+    }
 
     // Check if already in list
     const existing = prescriptions.find(p => p.medicineId === med.id);
@@ -84,7 +95,8 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
       return;
     }
 
-    const defaultQty = isPharmacy ? 10 : 6;
+    // Pharmacy counter: quantity starts empty and is typed by the cashier.
+    const defaultQty = isPharmacy ? 0 : 6;
     const gross = med.sellingPrice * defaultQty;
 
     setPrescriptions([...prescriptions, {
@@ -105,6 +117,19 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
       foodTiming: 'After Food'
     }]);
     setSearchQuery('');
+    searchRef.current?.focus();
+  };
+
+  // A barcode scanner types the code and presses Enter; the camera scanner calls this too.
+  const handleScannedCode = (raw: string) => {
+    const code = raw.trim().toLowerCase();
+    if (!code) return;
+    const hit = medicines.find(m => (m.barcode || '').toLowerCase() === code) ||
+      medicines.find(m => m.batchNo.toLowerCase() === code);
+    if (hit) { setUnknownCode(''); addPrescription(hit.id); return; }
+    setUnknownCode(raw.trim());
+    setSearchQuery('');
+    searchRef.current?.focus();
   };
 
   const updatePrescription = (id: string, field: keyof PrescriptionItem, value: any) => {
@@ -119,7 +144,7 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
 
         // Direct quantity edit in pharmacy mode
         if (field === 'quantity') {
-          updated.quantity = Math.max(1, parseInt(value) || 1);
+          updated.quantity = Math.max(isPharmacy ? 0 : 1, parseInt(value) || 0);
         }
 
         const gross = updated.quantity * updated.pricePerUnit;
@@ -148,8 +173,8 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
       alert('Please enter Customer / Patient Full Name.');
       return;
     }
-    if (patient.phone.replace(/\D/g, '').length < 10) {
-      alert('Please enter the 10-digit WhatsApp number to send the PDF bill to.');
+    if (patient.phone.trim() && patient.phone.replace(/\D/g, '').length < 10) {
+      alert('The phone number looks incomplete. Enter 10 digits, or leave it empty.');
       return;
     }
     if (!doctorId) {
@@ -165,6 +190,11 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
     setDoctorValidationError(false);
     if (prescriptions.length === 0) {
       alert('Please add at least one medicine to generate the bill.');
+      return;
+    }
+    const noQty = prescriptions.find(p => !(p.quantity >= 1));
+    if (noQty) {
+      alert(`Please enter the quantity for ${noQty.medicineName}.`);
       return;
     }
 
@@ -211,12 +241,6 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
         }] : [],
         notes: rxSlipNumber ? `Rx Ref: ${rxSlipNumber}` : undefined
       });
-      const sent = await sharePdfBillOnWhatsApp(finalInvoice);
-      if (sent === 'sent_automatically') {
-        alert('PDF bill sent to the customer on WhatsApp.');
-      } else if (sent === 'downloaded_chat_opened') {
-        alert((lastAutoSendError ? 'Automatic sending failed (' + lastAutoSendError + '), so: ' : '') + 'Bill saved. The customer\'s WhatsApp chat is open: click the paperclip, choose Document, select the PDF just downloaded (' + finalInvoice.id + '), then press Send.');
-      }
       onComplete(finalInvoice.id);
     } catch (err: any) {
       alert(err?.message || 'Could not create the bill.');
@@ -227,6 +251,12 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
 
   return (
     <div className="space-y-6">
+      {showScanner && (
+        <BarcodeScannerModal
+          onClose={() => setShowScanner(false)}
+          onCode={code => { setShowScanner(false); handleScannedCode(code); }}
+        />
+      )}
       {/* Top Banner */}
       <div className="bg-gradient-to-r from-navy-900 via-navy-800 to-slate-900 text-white p-5 rounded-2xl shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 border border-slate-800">
         <div className="flex items-center gap-3">
@@ -244,7 +274,7 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
             </div>
             <p className="text-xs text-slate-300 mt-0.5">
               {isPharmacy 
-                ? 'Make a GST bill, verify the prescribing doctor, auto-deduct stock and send the PDF bill on WhatsApp' 
+                ? 'Make a GST bill, verify the prescribing doctor and auto-deduct stock. Send the PDF on WhatsApp from the bill, if needed' 
                 : 'Enter patient clinical diagnosis, select consulting doctor, prescribe medicines & generate tax invoice'}
             </p>
           </div>
@@ -287,7 +317,7 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  WhatsApp Mobile Number *
+                  WhatsApp Mobile Number (optional)
                 </label>
                 <div className="flex items-center">
                   <span className="px-3 py-2.5 bg-slate-100 border border-r-0 border-slate-200 rounded-l-xl text-xs text-slate-500 font-medium">
@@ -303,7 +333,7 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
                   />
                 </div>
                 <span className="text-[10px] text-slate-400 mt-1 block">
-                  The PDF bill is sent to this WhatsApp number.
+                  Optional. Needed only to send the PDF bill on WhatsApp after the bill is made.
                 </span>
               </div>
 
@@ -531,12 +561,32 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
             <div className="relative">
               <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-3" />
               <input 
+                ref={searchRef}
                 type="text" 
                 value={searchQuery} 
                 onChange={e => setSearchQuery(e.target.value)} 
-                className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all font-medium" 
-                placeholder="Search medicines by Brand Name, Generic Composition, or Batch No..." 
+                onKeyDown={e => {
+                  if (e.key !== 'Enter' || !searchQuery.trim()) return;
+                  e.preventDefault();
+                  if (filteredMedicines.length === 1) addPrescription(filteredMedicines[0].id);
+                  else handleScannedCode(searchQuery);
+                }}
+                className="w-full pl-10 pr-24 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:bg-white focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all font-medium" 
+                placeholder="Search by name, batch, or scan a barcode here..." 
               />
+              <button
+                type="button"
+                onClick={() => setShowScanner(true)}
+                className="absolute right-2 top-1.5 flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold bg-teal-600 text-white rounded-lg hover:bg-teal-700"
+                title="Scan a barcode or QR code with the camera"
+              >
+                <ScanLine className="w-3.5 h-3.5" /> Scan
+              </button>
+              {unknownCode && (
+                <div className="mt-2 text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                  Code <span className="font-mono font-bold">{unknownCode}</span> is not linked to any medicine yet. Search the medicine and click it: the code is linked and the item is added. Next time, scanning adds it directly.
+                </div>
+              )}
               {filteredMedicines.length > 0 && (
                 <div className="absolute z-20 w-full mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl max-h-56 overflow-y-auto divide-y divide-slate-100">
                   {filteredMedicines.map(med => (
@@ -636,7 +686,8 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
                         <input 
                           type="number" 
                           min={1}
-                          value={p.quantity} 
+                          placeholder="Qty"
+                          value={p.quantity === 0 ? '' : p.quantity} 
                           onChange={e => updatePrescription(p.id, 'quantity', e.target.value)} 
                           className="w-14 p-1 border border-slate-200 rounded text-xs text-center font-bold text-teal-700 bg-white" 
                         />
@@ -747,7 +798,7 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
               >
                 <Smartphone className="w-4 h-4 text-teal-300" />
                 <span>
-                  {isSending ? 'Preparing bill…' : isPharmacy ? 'Generate Pharmacy Bill & Send PDF Bill to Customer WhatsApp' : 'Generate Bill & Send PDF Bill to Patient WhatsApp'}
+                  {isSending ? 'Preparing bill…' : isPharmacy ? 'Generate Pharmacy Bill' : 'Generate Bill'}
                 </span>
                 <ArrowRight className="w-4 h-4 text-teal-300 group-hover:translate-x-1 transition-transform" />
               </button>
