@@ -32,6 +32,7 @@ import {
   isInterStateTransaction 
 } from '../lib/gstEngine';
 import { supabase } from '../lib/supabase';
+import { syncWrite } from '../lib/syncQueue';
 
 interface BillingContextType {
   invoices: EnhancedInvoice[];
@@ -272,7 +273,7 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
     // Supabase background sync
     if (supabase) {
-      supabase.from('billing_invoices').upsert({
+      syncWrite('billing_invoices', 'upsert', {
         id: newInvoice.id,
         user_id: user?.id || 'tenant',
         series: newInvoice.series,
@@ -306,7 +307,7 @@ export const BillingProvider: React.FC<{ children: React.ReactNode }> = ({ child
         terms_and_conditions: newInvoice.termsAndConditions,
         created_at: newInvoice.createdAt,
         updated_at: newInvoice.updatedAt
-      }).then(() => {}, () => {});
+      });
     }
 
     return newInvoice;

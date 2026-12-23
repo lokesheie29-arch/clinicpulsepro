@@ -188,6 +188,26 @@ export const fetchSubscriptionStatus = async (): Promise<SubscriptionStatusResul
   };
 };
 
+/** How long the app keeps working on the last confirmed subscription when the server cannot be reached. */
+export const OFFLINE_GRACE_MS = 3 * 24 * 60 * 60 * 1000;
+const STATUS_CACHE_KEY = 'clinicpulse_sub_status_v1';
+
+export const cacheSubscriptionStatus = (userId: string, r: SubscriptionStatusResult) => {
+  try {
+    // The admin flag is never kept: admin rights are only ever granted by the server.
+    localStorage.setItem(STATUS_CACHE_KEY, JSON.stringify({ userId, at: Date.now(), subscription: r.subscription, canAccessApp: r.canAccessApp }));
+  } catch { /* storage unavailable */ }
+};
+
+/** The last confirmed status for this user, if it is recent enough to rely on while offline. */
+export const readCachedSubscriptionStatus = (userId: string, now = Date.now()): SubscriptionStatusResult | null => {
+  try {
+    const c = JSON.parse(localStorage.getItem(STATUS_CACHE_KEY) || 'null');
+    if (!c || c.userId !== userId || now - c.at > OFFLINE_GRACE_MS || !c.subscription) return null;
+    return { subscription: c.subscription, isAdmin: false, canAccessApp: !!c.canAccessApp };
+  } catch { return null; }
+};
+
 /** Server-verified payment: activates the plan for an order created by the server. */
 export const verifyPaymentOnServer = async (payload: {
   orderId: string;

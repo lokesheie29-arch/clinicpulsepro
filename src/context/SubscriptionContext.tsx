@@ -10,6 +10,8 @@ import {
 import {
   DEFAULT_PLANS,
   fetchSubscriptionStatus,
+  cacheSubscriptionStatus,
+  readCachedSubscriptionStatus,
   verifyPaymentOnServer,
   cancelSubscriptionOnServer,
   extendTrialOnServer,
@@ -66,14 +68,17 @@ export const SubscriptionProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setLoading(true);
     try {
       const result = await fetchSubscriptionStatus();
+      cacheSubscriptionStatus(user.id, result);
       setSubscription(result.subscription);
       setIsAdmin(result.isAdmin);
       setServerAllowsAccess(result.canAccessApp);
     } catch (err) {
       console.error('Error loading subscription state:', err);
-      setSubscription(null);
+      // Internet down: keep working on the last confirmed plan for a few days. Admin rights are never kept offline.
+      const cached = user ? readCachedSubscriptionStatus(user.id) : null;
+      setSubscription(cached ? cached.subscription : null);
       setIsAdmin(false);
-      setServerAllowsAccess(false);
+      setServerAllowsAccess(cached ? cached.canAccessApp : false);
     } finally {
       setLoading(false);
     }

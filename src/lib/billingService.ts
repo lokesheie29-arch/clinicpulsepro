@@ -15,6 +15,7 @@ import {
   isInterStateTransaction 
 } from './gstEngine';
 import { supabase } from './supabase';
+import { syncWrite } from './syncQueue';
 
 export { roundPaise } from './gstEngine';
 
@@ -389,7 +390,7 @@ export const appendAuditLog = (
 
   // Background sync to Supabase if configured
   if (supabase) {
-    supabase.from('financial_audit_logs').insert([{
+    syncWrite('financial_audit_logs', 'insert', [{
       id: entry.id,
       user_id: 'tenant',
       timestamp: entry.timestamp,
@@ -398,7 +399,7 @@ export const appendAuditLog = (
       entity_id: entry.entityId,
       entity_type: entry.entityType,
       details: entry.details
-    }]).then(() => {}, () => {});
+    }]);
   }
 };
 
