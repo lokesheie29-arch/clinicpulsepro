@@ -31,7 +31,7 @@ export const stateCodeFromGstin = (gstin: string): string | null => {
   return m ? m[1] : null;
 };
 
-export interface StaffMember { id: string; name: string; role: string; email: string; phone: string; staffId?: string; regNo?: string; specialty?: string }
+export interface StaffMember { id: string; name: string; role: string; email: string; phone: string; staffId?: string; regNo?: string; specialty?: string; consultationFee?: number }
 
 /** Roles that appear in the doctor list on the billing screen (prescribing / consulting / referring doctors). */
 export const DOCTOR_ROLES = ['Doctor', 'Consulting Doctor', 'Prescribing Doctor', 'Referring Doctor', 'Pathologist'];
@@ -40,7 +40,7 @@ export const isDoctorRole = (role: string) => DOCTOR_ROLES.includes(role);
 /** The shop's own doctor list, built from its staff directory. No demo doctors. */
 export const doctorsFromStaff = (staff: StaffMember[]) =>
   staff.filter(s => isDoctorRole(s.role)).map(s => ({
-    id: s.id, name: s.name, specialty: s.specialty || s.role, regNo: s.regNo || '', phone: s.phone
+    id: s.id, name: s.name, specialty: s.specialty || s.role, regNo: s.regNo || '', phone: s.phone, consultationFee: s.consultationFee
   }));
 
 export const loadBusinessProfile = async (): Promise<{ profile: Partial<BusinessTaxProfile>; staff: StaffMember[] } | null> => {

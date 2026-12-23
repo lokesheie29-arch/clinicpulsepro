@@ -30,6 +30,7 @@ import { useBilling } from '../context/BillingContext';
 import { BusinessDetailsForm } from './profile/BusinessDetailsForm';
 import { BusinessTaxProfile } from '../types/billing';
 import { StaffMember, isDoctorRole } from '../lib/businessProfile';
+import { doctorLimit } from '../lib/doctorReport';
 import { useSubscription } from '../context/SubscriptionContext';
 import { LabTest, LabSubTest, OrgType } from '../types';
 
@@ -46,7 +47,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
   const [activeTab, setActiveTab] = useState<'hospital' | 'practitioner' | 'staff' | 'lab'>('hospital');
 
   // Organization Type Selection State
-  const { subscription: mySubscription, isAdmin } = useSubscription();
+  const { subscription: mySubscription, isAdmin, hasPaidAccess } = useSubscription();
   // The registered business type is read-only here; it cannot be switched from the profile.
   const profileOrgType: OrgType =
     // The admin sees the business type they are currently previewing; everyone else sees the registered type.
@@ -66,6 +67,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
   const [staffBusy, setStaffBusy] = useState(false);
   const [newStaffRegNo, setNewStaffRegNo] = useState('');
   const [newStaffSpecialty, setNewStaffSpecialty] = useState('');
+  const [newStaffFee, setNewStaffFee] = useState('');
 
   // New Staff Input Form
   const [newStaffName, setNewStaffName] = useState('');
@@ -119,6 +121,11 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
       setError('Please enter the Medical Council registration number of the doctor.');
       return;
     }
+    const limit = doctorLimit({ planId: mySubscription?.planId, hasPaidAccess, isAdmin, orgType: profileOrgType });
+    if (newIsDoctor && staffList.filter(s => isDoctorRole(s.role)).length >= limit) {
+      setError('Your Single Doctor plan allows 1 doctor. To add more doctors, upgrade to the Hospital (Multiple Doctors) plan from Subscription & Billing.');
+      return;
+    }
     setError('');
     const member: StaffMember = {
       id: `staff-${Date.now()}`,
@@ -127,12 +134,12 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
       email: newStaffEmail.trim(),
       phone: newStaffPhone.trim(),
       staffId: newStaffId.trim() || undefined,
-      ...(newIsDoctor ? { regNo: newStaffRegNo.trim(), specialty: newStaffSpecialty.trim() || undefined } : {})
+      ...(newIsDoctor ? { regNo: newStaffRegNo.trim(), specialty: newStaffSpecialty.trim() || undefined, ...(profileOrgType === 'hospital' && newStaffFee.trim() ? { consultationFee: Math.max(0, Number(newStaffFee) || 0) } : {}) } : {})
     };
     setStaffBusy(true);
     try {
       await saveStaff([...staffList, member]);
-      setNewStaffName(''); setNewStaffEmail(''); setNewStaffPhone(''); setNewStaffId(''); setNewStaffRegNo(''); setNewStaffSpecialty('');
+      setNewStaffName(''); setNewStaffEmail(''); setNewStaffPhone(''); setNewStaffId(''); setNewStaffRegNo(''); setNewStaffSpecialty(''); setNewStaffFee('');
     } catch (err: any) {
       setError(err?.message || 'Could not save. Please try again.');
     } finally {
@@ -667,6 +674,20 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
                           className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500 outline-none bg-white"
                         />
                       </div>
+                      {profileOrgType === 'hospital' && (
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">Consultation fee ₹ (optional)</label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={newStaffFee}
+                            onChange={e => setNewStaffFee(e.target.value)}
+                            placeholder="e.g. 500"
+                            className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500 outline-none bg-white"
+                          />
+                          <span className="text-[10px] text-slate-400 mt-1 block">Fills in automatically when this doctor is chosen on a bill.</span>
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -728,6 +749,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose }) =
                               <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-slate-100 text-slate-700">
                                 {member.role}
                               </span>
+                              {member.consultationFee !== undefined && (
+                                <span className="text-[10px] text-slate-500">Fee ₹{member.consultationFee}</span>
+                              )}
                               {member.regNo && (
                                 <span className="text-[10px] text-teal-700 font-mono">Reg: {member.regNo}</span>
                               )}

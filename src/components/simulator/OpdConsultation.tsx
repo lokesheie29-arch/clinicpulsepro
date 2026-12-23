@@ -43,7 +43,7 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
 
   // The shop's own doctors (added in Profile), plus walk-in and outside-doctor choices.
   const doctors = useMemo(() => {
-    const list: { id: string; name: string; specialty: string; regNo?: string }[] = doctorsFromStaff(staff);
+    const list: { id: string; name: string; specialty: string; regNo?: string; consultationFee?: number }[] = doctorsFromStaff(staff);
     if (isPharmacy) list.push({ id: 'doc-otc', name: 'Self Medication / OTC', specialty: 'Over The Counter (Direct Walk-in)', regNo: 'N/A' });
     list.push({ id: 'doc-other', name: 'Other Prescribing Doctor (External)', specialty: 'Outside doctor / prescription', regNo: '' });
     return list;
@@ -55,7 +55,7 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
   const [doctorValidationError, setDoctorValidationError] = useState(false);
 
   // Pharmacy has zero consultation fee
-  const [consultationFee, setConsultationFee] = useState(isPharmacy ? 0 : 500);
+  const [consultationFee, setConsultationFee] = useState(0);
   const [prescriptions, setPrescriptions] = useState<PrescriptionItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [showVitals, setShowVitals] = useState(!isPharmacy); // Collapsed by default in pharmacy mode
@@ -225,6 +225,7 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
           state: taxProfile.state,
           stateCode: taxProfile.stateCode,
           doctorName: effectiveDoctorName,
+          ...(doctorId && doctorId !== 'doc-other' && doctorId !== 'doc-otc' ? { doctorId } : {}),
           prescriptionId: rxSlipNumber.trim() || undefined
         },
         items,
@@ -469,6 +470,9 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
                 value={doctorId} 
                 onChange={e => {
                   setDoctorId(e.target.value);
+                  // The doctor's fixed fee (set once in Profile) fills in automatically; it can still be edited.
+                  const fee = doctors.find(d => d.id === e.target.value)?.consultationFee;
+                  if (!isPharmacy && fee !== undefined) setConsultationFee(fee);
                   setDoctorValidationError(false);
                 }} 
                 className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 outline-none text-xs font-semibold text-navy-900"
