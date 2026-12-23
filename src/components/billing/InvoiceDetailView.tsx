@@ -39,7 +39,7 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({
   const { recordPayment, cancelInvoice, taxProfile } = useBilling();
   const invoiceRef = useRef<HTMLDivElement>(null);
 
-  const [printLayout, setPrintLayout] = useState<'a4' | 'thermal'>('a4');
+  const [printLayout, setPrintLayout] = useState<'a4' | 'a5' | 'thermal'>(() => (localStorage.getItem('clinicpulse_print_layout') as any) || 'a4');
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showCancelModal, setShowCancelModal] = useState(false);
@@ -55,10 +55,21 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({
   const isPaid = invoice.paymentStatus === 'paid';
 
   // Direct Print
+  const chooseLayout = (l: 'a4' | 'a5' | 'thermal') => {
+    setPrintLayout(l);
+    try { localStorage.setItem('clinicpulse_print_layout', l); } catch { /* remembered per computer when possible */ }
+  };
+
   // Prints only the bill (not the dashboard, banners or menus around it).
   const handlePrint = () => {
     document.body.classList.add('printing-invoice');
-    const done = () => { document.body.classList.remove('printing-invoice'); window.removeEventListener('afterprint', done); };
+    // Tell the printer the paper size chosen here.
+    const style = document.createElement('style');
+    style.textContent = printLayout === 'thermal'
+      ? '@page { size: 80mm auto; margin: 2mm; }'
+      : `@page { size: ${printLayout === 'a5' ? 'A5' : 'A4'} portrait; margin: ${printLayout === 'a5' ? '6mm' : '10mm'}; }`;
+    document.head.appendChild(style);
+    const done = () => { document.body.classList.remove('printing-invoice'); style.remove(); window.removeEventListener('afterprint', done); };
     window.addEventListener('afterprint', done);
     window.print();
   };
@@ -80,7 +91,7 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({
       const pdf = new jsPDF({
         orientation: 'portrait',
         unit: 'mm',
-        format: printLayout === 'thermal' ? [80, 200] : 'a4'
+        format: printLayout === 'thermal' ? [80, 200] : printLayout === 'a5' ? 'a5' : 'a4'
       });
 
       if (printLayout === 'thermal') {
@@ -89,8 +100,8 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({
         const imgHeight = (canvas.height * imgWidth) / canvas.width;
         pdf.addImage(imgData, 'PNG', 2, 4, imgWidth, Math.min(imgHeight, pageHeight - 8));
       } else {
-        const imgWidth = 210;
-        const pageHeight = 297;
+        const imgWidth = printLayout === 'a5' ? 148 : 210;
+        const pageHeight = printLayout === 'a5' ? 210 : 297;
         const imgHeight = (canvas.height * imgWidth) / canvas.width;
         let heightLeft = imgHeight;
         let position = 0;
@@ -186,10 +197,10 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({
         </button>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* A4 vs Thermal layout switcher */}
+          {/* Paper size: A4, A5 or thermal. Remembered on this computer. */}
           <div className="inline-flex bg-slate-100 p-1 rounded-xl text-xs font-semibold">
             <button
-              onClick={() => setPrintLayout('a4')}
+              onClick={() => chooseLayout('a4')}
               className={`px-2.5 py-1 rounded-lg transition-all ${
                 printLayout === 'a4' ? 'bg-white text-slate-900 shadow-xs font-bold' : 'text-slate-500'
               }`}
@@ -197,7 +208,15 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({
               Standard A4
             </button>
             <button
-              onClick={() => setPrintLayout('thermal')}
+              onClick={() => chooseLayout('a5')}
+              className={`px-2.5 py-1 rounded-lg transition-all ${
+                printLayout === 'a5' ? 'bg-white text-slate-900 shadow-xs font-bold' : 'text-slate-500'
+              }`}
+            >
+              A5 (half page)
+            </button>
+            <button
+              onClick={() => chooseLayout('thermal')}
               className={`px-2.5 py-1 rounded-lg transition-all ${
                 printLayout === 'thermal' ? 'bg-white text-slate-900 shadow-xs font-bold' : 'text-slate-500'
               }`}
@@ -294,7 +313,9 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({
           className={`bg-white text-slate-900 border border-slate-200 shadow-sm print:shadow-none print:border-none ${
             printLayout === 'thermal'
               ? 'w-[320px] p-4 text-[11px] leading-tight font-mono'
-              : 'w-full max-w-4xl p-8 sm:p-10 text-xs rounded-3xl space-y-6'
+              : printLayout === 'a5'
+                ? 'w-full max-w-[560px] p-5 text-[10px] rounded-xl space-y-4'
+                : 'w-full max-w-4xl p-8 sm:p-10 text-xs rounded-3xl space-y-6'
           }`}
         >
           {/* THERMAL 80mm LAYOUT */}

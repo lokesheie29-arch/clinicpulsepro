@@ -11,6 +11,7 @@ import { LegalModal, LegalTab } from './components/LegalModal';
 import { CheckoutPage, PlanId, BillingCycle } from './components/CheckoutPage';
 import { AdminPanel } from './components/AdminPanel';
 import { OfflineBanner } from './components/pwa/OfflineBanner';
+import { UpdateBar } from './components/pwa/UpdateBar';
 import { TrialBanner } from './components/subscription/TrialBanner';
 import { TrialExpiredLock } from './components/subscription/TrialExpiredLock';
 import { SubscriptionDashboard } from './components/subscription/SubscriptionDashboard';
@@ -167,6 +168,7 @@ const AppContent = () => {
       />
 
       <OfflineBanner />
+      <UpdateBar />
 
       {/* Trial Countdown & Warning Notification Banner */}
       <TrialBanner
