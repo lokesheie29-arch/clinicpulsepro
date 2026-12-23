@@ -21,6 +21,9 @@ import { TaxSettingsView } from './TaxSettingsView';
 import { CustomerDues } from './CustomerDues';
 import { WhatsAppSetup } from './WhatsAppSetup';
 import { ScheduleRegister } from './ScheduleRegister';
+import { DoctorReport } from './DoctorReport';
+import { canUseDoctorReport } from '../../lib/doctorReport';
+import { useSubscription } from '../../context/SubscriptionContext';
 import { useAppState } from '../../context/AppStateContext';
 import { EnhancedInvoice } from '../../types/billing';
 
@@ -33,11 +36,14 @@ export type BillingTab =
   | 'dues'
   | 'whatsapp'
   | 'schedule' 
+  | 'doctors'
   | 'settings';
 
 export const BillingHub: React.FC<{ onNewBill: () => void; showInvoiceId?: string | null }> = ({ onNewBill, showInvoiceId }) => {
   const { selectedInvoice, setSelectedInvoice, taxProfile, invoices } = useBilling();
   const { orgType } = useAppState();
+  const { subscription, hasPaidAccess, isAdmin, isTrialActive } = useSubscription();
+  const doctorReportOpen = canUseDoctorReport({ planId: subscription?.planId, hasPaidAccess, isAdmin, isTrialActive });
   const showPharmacyTabs = orgType === 'pharmacy' || orgType === 'hospital';
   const [activeTab, setActiveTab] = useState<BillingTab>(showInvoiceId ? 'invoice_detail' : 'dashboard');
 
@@ -140,6 +146,15 @@ export const BillingHub: React.FC<{ onNewBill: () => void; showInvoiceId?: strin
               </>
             )}
 
+            {orgType === 'hospital' && (
+              <button
+                onClick={() => setActiveTab('doctors')}
+                className={`flex items-center gap-2 px-3 py-2 rounded-lg font-semibold whitespace-nowrap transition-colors ${activeTab === 'doctors' ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'}`}
+              >
+                <span>Doctor-wise Report</span>
+              </button>
+            )}
+
             <button
               onClick={() => setActiveTab('whatsapp')}
               className={`flex items-center gap-2 px-3 py-2 rounded-lg font-semibold whitespace-nowrap transition-colors ${activeTab === 'whatsapp' ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'}`}
@@ -228,6 +243,11 @@ export const BillingHub: React.FC<{ onNewBill: () => void; showInvoiceId?: strin
 
         {activeTab === 'dues' && <CustomerDues onOpen={handleSelectInvoice} />}
         {activeTab === 'schedule' && <ScheduleRegister />}
+        {activeTab === 'doctors' && (doctorReportOpen ? <DoctorReport /> : (
+          <div className="bg-indigo-50 border border-indigo-200 rounded-2xl p-6 text-sm text-indigo-900">
+            <strong>Doctor-wise Report is part of the Hospital (Multiple Doctors) plan.</strong> It shows each doctor's bills, consultation fees, medicines, lab and dues for any date range. Upgrade from Subscription &amp; Billing to use it.
+          </div>
+        ))}
         {activeTab === 'whatsapp' && <WhatsAppSetup />}
 
         {activeTab === 'reports' && (
