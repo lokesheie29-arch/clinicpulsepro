@@ -15,12 +15,9 @@ export const Footer = ({ onOpenLegal }: FooterProps) => {
             <div className="mb-4">
               <Logo size="md" variant="light" />
             </div>
-            <p className="text-sm text-slate-400 mb-6">
+            <p className="text-sm text-slate-400">
               Smart Clinic ERP, FEFO Pharmacy & 1-Click WhatsApp Billing built for modern Indian clinics.
             </p>
-            <button className="bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded font-medium transition-colors text-sm w-full">
-              Download Source ZIP
-            </button>
           </div>
           
           <div>
