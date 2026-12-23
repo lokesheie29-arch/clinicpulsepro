@@ -303,7 +303,8 @@ export const PharmacyInventory = ({ onNewBill }: { onNewBill?: () => void }) => 
       minStockAlert: Number(newMed.minStockAlert) || 50,
       expiryDate: newMed.expiryDate,
       category: newMed.category || 'General',
-      schedule: newMed.schedule || 'none'
+      schedule: newMed.schedule || 'none',
+      barcode: newMed.barcode?.trim() || undefined
     } as Medicine);
 
     setShowAddModal(false);
@@ -832,6 +833,19 @@ export const PharmacyInventory = ({ onNewBill }: { onNewBill?: () => void }) => 
                     placeholder="e.g. Paracetamol 650mg"
                   />
                 </div>
+              </div>
+
+              {/* Barcode */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Barcode / QR (optional)</label>
+                <input
+                  type="text"
+                  value={newMed.barcode || ''}
+                  onChange={e => setNewMed({ ...newMed, barcode: e.target.value })}
+                  className="w-full p-2 border border-slate-200 rounded-lg text-sm font-mono outline-none"
+                  placeholder="Click here, then scan the pack with your barcode scanner"
+                />
+                <span className="text-[11px] text-slate-400 mt-1 block">Scanning this code at the billing counter adds the medicine to the bill.</span>
               </div>
 
               {/* Batch, Category & HSN */}

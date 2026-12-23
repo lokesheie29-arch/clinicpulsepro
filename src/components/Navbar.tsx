@@ -1,4 +1,5 @@
-import { ShieldCheck, Key, UserCheck, Sparkles, CreditCard, Clock, AlertTriangle } from 'lucide-react';
+import { ShieldCheck, Key, UserCheck, Sparkles, CreditCard, Clock, AlertTriangle, Download } from 'lucide-react';
+import { useInstallApp } from '../lib/pwaInstall';
 import { Show, SignInButton, SignUpButton, UserButton, useUser } from '@clerk/react';
 import { Logo } from './Logo';
 import { useSubscription } from '../context/SubscriptionContext';
@@ -19,7 +20,17 @@ export const Navbar = ({
   onToggleLandingPage
 }: NavbarProps) => {
   const { user } = useUser();
+  const { canShow: canShowInstall, install: installApp } = useInstallApp();
   const { subscription, remainingDays, hasPaidAccess, isTrialActive, isTrialExpired, isAdmin } = useSubscription();
+
+  const installButton = canShowInstall ? (<button
+                  onClick={installApp}
+                  className="flex items-center space-x-1.5 text-xs font-semibold bg-teal-600 text-white hover:bg-teal-700 px-3 py-1.5 rounded-full transition-colors shadow-sm"
+                  title="Install ClinicPulse Pro as a desktop app"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Install Desktop App</span>
+                </button>) : null;
 
   const handleSubscriptionClick = () => {
     if (onSubscriptionClick) {
@@ -107,6 +118,8 @@ export const Navbar = ({
                 )}
               </button>
 
+              {installButton}
+
               {/* Profile Settings Button */}
               <button
                 onClick={onProfileClick}
@@ -131,6 +144,7 @@ export const Navbar = ({
 
             <Show when="signed-out">
               <div className="flex items-center space-x-2">
+                {installButton}
                 <SignInButton mode="modal">
                   <button className="text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors px-3 py-2">
                     Sign In

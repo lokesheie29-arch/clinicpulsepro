@@ -13,6 +13,7 @@ export interface Medicine {
   expiryDate: string; // YYYY-MM-DD
   category: string;
   minStockAlert?: number; // Custom low stock threshold quantity
+  barcode?: string; // Printed barcode / QR on the pack; scanned at the billing counter
   schedule?: DrugSchedule; // Drugs & Cosmetics Rules schedule (H / H1 / X need a prescription record)
 }
 

@@ -130,7 +130,8 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             stock: Number(m.stock),
             expiryDate: m.expiry_date,
             category: m.category,
-            schedule: (m.schedule || 'none') as Medicine['schedule']
+            schedule: (m.schedule || 'none') as Medicine['schedule'],
+            barcode: m.barcode || undefined
           })));
         }
       } catch (err) {
@@ -187,12 +188,14 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       stock: med.stock,
       expiry_date: med.expiryDate,
       category: med.category,
-      schedule: med.schedule || 'none'
+      schedule: med.schedule || 'none',
+      ...(med.barcode ? { barcode: med.barcode } : {})
     });
   };
 
   const updateMedicine = (id: string, updated: Partial<Medicine>) => {
     setMedicines(prev => prev.map(med => med.id === id ? { ...med, ...updated } : med));
+    if (updated.barcode !== undefined) syncWrite('medicines', 'update', { barcode: updated.barcode || null }, { id });
   };
 
   const addLabReport = (report: LabReport) => {
@@ -270,7 +273,8 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       stock: med.stock,
       expiry_date: med.expiryDate,
       category: med.category,
-      schedule: med.schedule || 'none'
+      schedule: med.schedule || 'none',
+      ...(med.barcode ? { barcode: med.barcode } : {})
     })));
   };
 
