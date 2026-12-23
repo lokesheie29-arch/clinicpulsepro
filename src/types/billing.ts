@@ -106,6 +106,7 @@ export interface CustomerBillingDetails {
   labOrderId?: string;
   doctorName?: string;
   doctorId?: string;
+  doctorAddress?: string; // prescriber's address, needed for the Schedule H1 register
 }
 
 export interface InvoiceLineItem {

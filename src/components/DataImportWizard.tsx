@@ -134,7 +134,7 @@ export const DataImportWizard: React.FC<DataImportWizardProps> = ({ isOpen, onCl
           hsn: row.hsn || '3004',
           costPrice: Number(row.cost_price || row.costprice) || 0,
           sellingPrice: Number(row.selling_price || row.sellingprice || row.price) || 10,
-          gstRate: Number(row.gst_rate || row.gstrate) || 12,
+          gstRate: ([0, 5, 12, 18].includes(Number(row.gst_rate ?? row.gstrate)) && String(row.gst_rate ?? row.gstrate ?? '').trim() !== '') ? Number(row.gst_rate ?? row.gstrate) : 5,
           stock: Number(row.stock || row.quantity || row.qty) || 50,
           expiryDate: row.expiry_date || row.expiry || new Date(Date.now() + 31536000000).toISOString().split('T')[0]
         }));

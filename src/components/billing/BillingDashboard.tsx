@@ -259,7 +259,7 @@ export const BillingDashboard: React.FC<BillingDashboardProps> = ({
           <p className="text-2xl font-black text-amber-700">{formatInr(metrics.totalDiscounts)}</p>
           <div className="flex items-center justify-between text-[11px] text-slate-400 mt-2 pt-2 border-t border-slate-100">
             <span>Pre-Tax Line Deductions</span>
-            <span className="text-amber-700 font-semibold">100% Compliant</span>
+            <span className="text-amber-700 font-semibold">Pre-tax</span>
           </div>
         </div>
 

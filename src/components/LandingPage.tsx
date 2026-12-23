@@ -32,7 +32,7 @@ export const LandingPage = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
           <div className="inline-flex items-center space-x-2 bg-teal-500/20 text-teal-300 rounded-full px-4 py-1.5 mb-8 border border-teal-500/30">
             <Sparkles className="h-4 w-4 text-teal-400" />
-            <span className="text-sm font-semibold">Automatic 30-Day Free Trial on Sign Up • 100% GST & FEFO Compliant</span>
+            <span className="text-sm font-semibold">Automatic 30-Day Free Trial on Sign Up • Built for Indian GST billing</span>
           </div>
           <h1 className="text-5xl md:text-7xl font-extrabold tracking-tight mb-6">
             Smart Clinic ERP with <br className="hidden md:block" />
@@ -326,7 +326,7 @@ export const LandingPage = () => {
             />
             <FaqItem 
               question="Is the software Drug License & GST compliant?"
-              answer="Yes, all tax invoices follow the strict guidelines set by the Government of India, including HSN codes, SAC codes, and proper CGST/SGST splitting. It fully supports Schedule H & H1 drug logging."
+              answer="ClinicPulse Pro is built for Indian billing: tax invoices carry HSN/SAC codes with CGST/SGST or IGST splitting, and Schedule H, H1 and X sales are logged in a register you can download. GST rates change, so you set and check the rate for each product, and your licences and tax filings remain your responsibility."
             />
             <FaqItem 
               question="Can I migrate my existing patient data?"

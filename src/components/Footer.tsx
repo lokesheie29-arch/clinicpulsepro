@@ -69,6 +69,24 @@ export const Footer = ({ onOpenLegal }: FooterProps) => {
                   Drug License Guide
                 </button>
               </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onOpenLegal ? onOpenLegal('refund') : (window.location.hash = '#refund')}
+                  className="hover:text-teal-400 transition-colors text-left"
+                >
+                  Refund & Cancellation
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onOpenLegal ? onOpenLegal('contact') : (window.location.hash = '#contact')}
+                  className="hover:text-teal-400 transition-colors text-left"
+                >
+                  Grievance Officer
+                </button>
+              </li>
             </ul>
           </div>
 

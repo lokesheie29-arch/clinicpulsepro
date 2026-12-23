@@ -76,7 +76,7 @@ export const PharmacyInventory = ({ onNewBill }: { onNewBill?: () => void }) => 
     hsn: '3004',
     costPrice: 0,
     sellingPrice: 0,
-    gstRate: 12,
+    gstRate: 5,
     stock: 0,
     minStockAlert: 50, // Default low stock alert threshold
     expiryDate: '',
@@ -298,7 +298,7 @@ export const PharmacyInventory = ({ onNewBill }: { onNewBill?: () => void }) => 
       hsn: newMed.hsn || '3004',
       costPrice: Number(newMed.costPrice) || 0,
       sellingPrice: Number(newMed.sellingPrice) || 0,
-      gstRate: Number(newMed.gstRate) || 12,
+      gstRate: [0, 5, 12, 18].includes(Number(newMed.gstRate)) ? Number(newMed.gstRate) : 5,
       stock: Number(newMed.stock) || 0,
       minStockAlert: Number(newMed.minStockAlert) || 50,
       expiryDate: newMed.expiryDate,
@@ -315,7 +315,7 @@ export const PharmacyInventory = ({ onNewBill }: { onNewBill?: () => void }) => 
       hsn: '3004',
       costPrice: 0,
       sellingPrice: 0,
-      gstRate: 12,
+      gstRate: 5,
       stock: 0,
       minStockAlert: 50,
       expiryDate: '',
@@ -921,13 +921,13 @@ export const PharmacyInventory = ({ onNewBill }: { onNewBill?: () => void }) => 
                   <label className="block text-xs font-semibold text-slate-600 mb-1">GST Rate (%)</label>
                   <select
                     value={newMed.gstRate}
-                    onChange={e => setNewMed({ ...newMed, gstRate: parseInt(e.target.value) || 12 })}
+                    onChange={e => setNewMed({ ...newMed, gstRate: parseInt(e.target.value, 10) })}
                     className="w-full p-2 border border-slate-200 rounded-lg text-sm outline-none bg-white"
                   >
+                    <option value="5">5% (most medicines)</option>
+                    <option value="0">0% (nil-rated life-saving drugs)</option>
                     <option value="12">12%</option>
-                    <option value="5">5%</option>
                     <option value="18">18%</option>
-                    <option value="0">0%</option>
                   </select>
                 </div>
               </div>
