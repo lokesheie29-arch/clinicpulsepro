@@ -279,7 +279,7 @@ export const SubscriptionDashboard: React.FC<SubscriptionDashboardProps> = ({
             <p className="text-xs text-slate-500">Official GST-compliant tax invoices for your accounts department.</p>
           </div>
           <span className="text-xs text-slate-400 flex items-center gap-1">
-            <ShieldCheck className="w-4 h-4 text-teal-600" /> 100% Tax Compliant
+            <ShieldCheck className="w-4 h-4 text-teal-600" /> GST tax invoices
           </span>
         </div>
 

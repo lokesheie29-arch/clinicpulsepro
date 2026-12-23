@@ -12,6 +12,7 @@ export interface ScheduleRegisterRow {
   patientName: string;
   patientAddress: string;
   prescriber: string;
+  prescriberAddress: string;
 }
 
 /** Schedule H / H1 / X sales, derived from issued invoices (no separate data entry). */
@@ -38,7 +39,8 @@ export const buildScheduleRegister = (
         quantity: it.quantity,
         patientName: inv.customerDetails.name,
         patientAddress: inv.customerDetails.address || '',
-        prescriber: inv.customerDetails.doctorName || ''
+        prescriber: inv.customerDetails.doctorName || '',
+        prescriberAddress: inv.customerDetails.doctorAddress || ''
       });
     }
   }
@@ -71,10 +73,10 @@ export const buildCustomerDues = (invoices: EnhancedInvoice[]): CustomerDue[] =>
 const csvCell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 
 export const scheduleRegisterToCsv = (rows: ScheduleRegisterRow[]): string => {
-  const head = ['Date', 'Bill No', 'Schedule', 'Drug', 'Batch', 'Expiry', 'Qty', 'Patient', 'Patient Address', 'Prescriber'];
+  const head = ['Date', 'Bill No', 'Schedule', 'Drug', 'Batch', 'Expiry', 'Qty', 'Patient', 'Patient Address', 'Prescriber', 'Prescriber Address'];
   const lines = rows.map(r => [
     new Date(r.date).toLocaleDateString('en-IN'), r.invoiceId, r.schedule, r.drug, r.batchNo,
-    r.expiryDate, r.quantity, r.patientName, r.patientAddress, r.prescriber
+    r.expiryDate, r.quantity, r.patientName, r.patientAddress, r.prescriber, r.prescriberAddress
   ].map(csvCell).join(','));
   return [head.map(csvCell).join(','), ...lines].join('\n');
 };

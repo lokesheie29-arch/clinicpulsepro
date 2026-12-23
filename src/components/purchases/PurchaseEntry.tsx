@@ -10,7 +10,7 @@ const addDays = (iso: string, d: number) => new Date(Date.parse(iso) + d * 86400
 const money = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 type DraftLine = Omit<PurchaseLine, 'expiryDate'> & { expiry: string };
-const blankLine = (): DraftLine => ({ name: '', hsn: '', batchNo: '', expiry: '', qty: 0, freeQty: 0, mrp: 0, rate: 0, discountPct: 0, gstRate: 12 });
+const blankLine = (): DraftLine => ({ name: '', hsn: '', batchNo: '', expiry: '', qty: 0, freeQty: 0, mrp: 0, rate: 0, discountPct: 0, gstRate: 5 });
 
 const input = 'w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30';
 const label = 'block text-[11px] font-semibold text-slate-600 mb-1';

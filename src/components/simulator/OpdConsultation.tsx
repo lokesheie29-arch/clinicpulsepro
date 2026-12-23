@@ -31,6 +31,7 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
   const { createInvoice, taxProfile, staff } = useBilling();
   const [payMode, setPayMode] = useState<'cash' | 'upi' | 'card' | 'due'>('cash');
   const [patientAddress, setPatientAddress] = useState('');
+  const [prescriberAddress, setPrescriberAddress] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [showScanner, setShowScanner] = useState(false);
   const [unknownCode, setUnknownCode] = useState('');
@@ -198,6 +199,15 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
       return;
     }
 
+    // Schedule H1 sales must be recorded with the patient's and the prescriber's name and address.
+    const hasH1 = prescriptions.some(p => medicines.find(m => m.id === p.medicineId)?.schedule === 'H1');
+    if (hasH1 && (!patientAddress.trim() || !prescriberAddress.trim())) {
+      const go = window.confirm(
+        'This bill has a Schedule H1 medicine. The H1 register needs the customer address and the prescriber address, and one of them is empty.\n\nPress Cancel to fill them in, or OK to continue anyway.'
+      );
+      if (!go) return;
+    }
+
     let effectiveDoctorName = 'Direct / OTC';
     if (doctorId === 'doc-other') {
       effectiveDoctorName = customDoctorRegNo.trim()
@@ -225,6 +235,7 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
           state: taxProfile.state,
           stateCode: taxProfile.stateCode,
           doctorName: effectiveDoctorName,
+          doctorAddress: prescriberAddress.trim() || undefined,
           ...(doctorId && doctorId !== 'doc-other' && doctorId !== 'doc-otc' ? { doctorId } : {}),
           prescriptionId: rxSlipNumber.trim() || undefined
         },
@@ -790,6 +801,14 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
                   className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none font-medium"
                   placeholder="Optional" />
               </div>
+              {isPharmacy && (
+                <div className="sm:col-span-2">
+                  <label className="block font-semibold text-slate-700 mb-1">Prescriber address (needed for Schedule H1 drugs)</label>
+                  <input type="text" value={prescriberAddress} onChange={e => setPrescriberAddress(e.target.value)}
+                    className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none font-medium"
+                    placeholder="Doctor's clinic or hospital address (optional)" />
+                </div>
+              )}
             </div>
 
             {/* Final Action Button */}

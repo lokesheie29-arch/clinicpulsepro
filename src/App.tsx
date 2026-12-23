@@ -7,7 +7,7 @@ import { Simulator } from './components/simulator/Simulator';
 import { ProfileModal } from './components/ProfileModal';
 import { DataImportWizard } from './components/DataImportWizard';
 import { OrgTypeSelectionModal } from './components/OrgTypeSelectionModal';
-import { LegalModal, LegalTab } from './components/LegalModal';
+import { LegalModal, LegalTab, LEGAL_TABS } from './components/LegalModal';
 import { CheckoutPage, PlanId, BillingCycle } from './components/CheckoutPage';
 import { AdminPanel } from './components/AdminPanel';
 import { OfflineBanner } from './components/pwa/OfflineBanner';
@@ -86,7 +86,7 @@ const AppContent = () => {
       }
 
       const hash = fullHash.toLowerCase();
-      if (hash === 'privacy' || hash === 'terms' || hash === 'gst' || hash === 'drug-license') {
+      if ((LEGAL_TABS as string[]).includes(hash)) {
         setLegalModalTab(hash as LegalTab);
       }
     };

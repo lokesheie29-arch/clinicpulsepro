@@ -33,7 +33,7 @@ export const buildCounterBillItems = (
   }
 
   prescriptions.forEach((p, idx) => {
-    const rate = (VALID_RATES.includes(p.gstRate) ? p.gstRate : 12) as GstRate;
+    const rate = (VALID_RATES.includes(p.gstRate) ? p.gstRate : 5) as GstRate;
     const c = calculateLineGst({
       unitPrice: p.pricePerUnit,
       quantity: p.quantity,
