@@ -12,4 +12,15 @@
   body {
     background: white;
   }
+
+  /* When printing a bill, hide everything except the bill itself (so no extra pages are printed). */
+  body.printing-invoice *:not(#invoice-print-area):not(#invoice-print-area *):not(:has(#invoice-print-area)) {
+    display: none !important;
+  }
+  body.printing-invoice #invoice-print-area {
+    margin: 0 auto !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+  }
 }

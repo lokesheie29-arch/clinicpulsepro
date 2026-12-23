@@ -55,7 +55,11 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({
   const isPaid = invoice.paymentStatus === 'paid';
 
   // Direct Print
+  // Prints only the bill (not the dashboard, banners or menus around it).
   const handlePrint = () => {
+    document.body.classList.add('printing-invoice');
+    const done = () => { document.body.classList.remove('printing-invoice'); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
     window.print();
   };
 
@@ -285,6 +289,7 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({
       {/* Main Printable Container */}
       <div className="flex justify-center">
         <div
+          id="invoice-print-area"
           ref={invoiceRef}
           className={`bg-white text-slate-900 border border-slate-200 shadow-sm print:shadow-none print:border-none ${
             printLayout === 'thermal'
