@@ -61,6 +61,11 @@ export interface BusinessTaxProfile {
   drugLicenseNo2?: string;
   pharmacistName?: string;
   pharmacistRegNo?: string;
+  fssaiNo?: string;
+  /** WhatsApp number printed in the bill header. */
+  whatsappNo?: string;
+  /** Phone for doctor appointments, printed in the bill header when the shop has a doctor. */
+  appointmentPhone?: string;
   nablNo?: string;
   labInCharge?: string;
   labWorkingHours?: string;
@@ -140,6 +145,7 @@ export interface InvoiceLineItem {
   expiryDate?: string;
   medicineId?: string;
   labTestId?: string;
+  manufacturer?: string; // short maker code, printed in the MFR column of the pharmacy bill
 }
 
 export interface InvoicePaymentRecord {

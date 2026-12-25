@@ -67,6 +67,20 @@ export const BusinessDetailsForm = ({ orgType, value, onChange }: { orgType: Org
             <label className={lab}>Pharmacist registration no.</label>
             <input className={`${field} font-mono`} value={value.pharmacistRegNo || ''} onChange={e => set({ pharmacistRegNo: e.target.value })} placeholder="State Pharmacy Council" />
           </div>
+          <div>
+            <label className={lab}>FSSAI licence no. (optional)</label>
+            <input className={`${field} font-mono`} value={value.fssaiNo || ''} onChange={e => set({ fssaiNo: e.target.value })} />
+            <span className={hint}>Printed in the bill header if you sell food or health products.</span>
+          </div>
+          <div>
+            <label className={lab}>WhatsApp number (optional)</label>
+            <input className={field} value={value.whatsappNo || ''} onChange={e => set({ whatsappNo: e.target.value })} />
+          </div>
+          <div>
+            <label className={lab}>Doctor appointments phone (optional)</label>
+            <input className={field} value={value.appointmentPhone || ''} onChange={e => set({ appointmentPhone: e.target.value })} />
+            <span className={hint}>Printed as "Dr. Appointments" in the bill header, if your shop has a doctor.</span>
+          </div>
         </>)}
 
         {orgType === 'laboratory' && (<>

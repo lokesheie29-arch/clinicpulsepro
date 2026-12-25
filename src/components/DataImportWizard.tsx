@@ -132,6 +132,7 @@ export const DataImportWizard: React.FC<DataImportWizardProps> = ({ isOpen, onCl
           category: row.category || 'General',
           batchNo: row.batch_no || row.batch || `BTH-${Math.floor(1000 + Math.random() * 9000)}`,
           hsn: row.hsn || '3004',
+          manufacturer: row.manufacturer || row.mfr || undefined,
           costPrice: Number(row.cost_price || row.costprice) || 0,
           sellingPrice: Number(row.selling_price || row.sellingprice || row.price) || 10,
           gstRate: ([0, 5, 12, 18].includes(Number(row.gst_rate ?? row.gstrate)) && String(row.gst_rate ?? row.gstrate ?? '').trim() !== '') ? Number(row.gst_rate ?? row.gstrate) : 5,

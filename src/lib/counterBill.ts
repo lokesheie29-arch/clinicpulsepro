@@ -56,6 +56,7 @@ export const buildCounterBillItems = (
       batchNo: p.batchNo,
       expiryDate: p.expiryDate,
       medicineId: p.medicineId,
+      manufacturer: p.manufacturer,
       ...c
     });
   });

@@ -304,7 +304,8 @@ export const PharmacyInventory = ({ onNewBill }: { onNewBill?: () => void }) => 
       expiryDate: newMed.expiryDate,
       category: newMed.category || 'General',
       schedule: newMed.schedule || 'none',
-      barcode: newMed.barcode?.trim() || undefined
+      barcode: newMed.barcode?.trim() || undefined,
+      manufacturer: newMed.manufacturer?.trim() || undefined
     } as Medicine);
 
     setShowAddModal(false);
@@ -833,6 +834,19 @@ export const PharmacyInventory = ({ onNewBill }: { onNewBill?: () => void }) => 
                     placeholder="e.g. Paracetamol 650mg"
                   />
                 </div>
+              </div>
+
+              {/* Manufacturer (short code printed in the bill's MFR column) */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Manufacturer (short name, optional)</label>
+                <input
+                  type="text"
+                  value={newMed.manufacturer || ''}
+                  onChange={e => setNewMed({ ...newMed, manufacturer: e.target.value })}
+                  className="w-full p-2 border border-slate-200 rounded-lg text-sm outline-none"
+                  placeholder="e.g. CIP, MAC, TTK"
+                />
+                <span className="text-[11px] text-slate-400 mt-1 block">Printed in the MFR column of the bill (first 6 letters).</span>
               </div>
 
               {/* Barcode */}
