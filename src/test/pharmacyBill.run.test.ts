@@ -55,6 +55,14 @@ describe('pharmacy bill PDF', () => {
     expect(Math.round(one.internal.pageSize.getHeight())).toBe(148);
     expect(buildPharmacyBillPdf(invoice(14)).getNumberOfPages()).toBe(2);
   });
+  it('can be A4 portrait: same columns, taller table, 44 items a sheet', () => {
+    const a4 = buildPharmacyBillPdf(invoice(14), 'a4');
+    expect(Math.round(a4.internal.pageSize.getWidth())).toBe(210);
+    expect(Math.round(a4.internal.pageSize.getHeight())).toBe(297);
+    expect(a4.getNumberOfPages()).toBe(1);
+    expect(buildPharmacyBillPdf(invoice(50), 'a4').getNumberOfPages()).toBe(2);
+    expect(buildPharmacyBillModel(invoice(50), 'a4').pages.map(pg => pg.length)).toEqual([44, 6]);
+  });
   it('is what the saved and WhatsApp PDF use for medicine bills', () => {
     const pdf = buildInvoicePdf(invoice(2));
     expect(Math.round(pdf.internal.pageSize.getWidth())).toBe(210);

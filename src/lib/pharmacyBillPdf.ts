@@ -1,15 +1,17 @@
 import jsPDF from 'jspdf';
 import { EnhancedInvoice } from '../types/billing';
-import { GEO, COLUMN_TITLES, buildPharmacyBillModel, BillRow } from './pharmacyBillLayout';
+import { GEO, COLUMN_TITLES, buildPharmacyBillModel, sheetGeo, BillRow, BillSize } from './pharmacyBillLayout';
 
 type Align = 'left' | 'right' | 'center';
 const cellKeys: (keyof BillRow)[] = ['sl', 'mfr', 'item', 'qty', 'hsn', 'exp', 'batch', 'rate', 'gst', 'amount'];
 const colAlign: Align[] = ['center', 'left', 'left', 'right', 'left', 'left', 'left', 'right', 'center', 'right'];
 
-/** The pharmacy GST tax bill as a PDF: A5 landscape, same layout as the print view. */
-export const buildPharmacyBillPdf = (inv: EnhancedInvoice): jsPDF => {
-  const m = buildPharmacyBillModel(inv);
-  const pdf = new jsPDF({ unit: 'mm', format: 'a5', orientation: 'landscape' });
+/** The pharmacy GST tax bill as a PDF: A5 landscape (default) or A4 portrait, same layout as the print view. */
+export const buildPharmacyBillPdf = (inv: EnhancedInvoice, size: BillSize = 'a5'): jsPDF => {
+  const m = buildPharmacyBillModel(inv, size);
+  const g = sheetGeo(size);
+  const orientation = size === 'a4' ? 'portrait' : 'landscape';
+  const pdf = new jsPDF({ unit: 'mm', format: size, orientation });
   const X0 = GEO.margin, Y0 = GEO.margin;
   pdf.setDrawColor(0);
   pdf.setTextColor(0);
@@ -33,17 +35,17 @@ export const buildPharmacyBillPdf = (inv: EnhancedInvoice): jsPDF => {
     line(x1, y + size * 0.16, x1 + w, y + size * 0.16, 0.2);
   };
 
-  const footerH = GEO.boxH - GEO.headerH - GEO.partyH - GEO.tableHeadH - GEO.rowsPerPage * GEO.rowH;
+  const footerH = g.footerH;
   const colX = GEO.cols.reduce<number[]>((acc, w) => [...acc, (acc[acc.length - 1] || 0) + w], [0]); // 0 + cumulative
 
   m.pages.forEach((rows, p) => {
-    if (p > 0) pdf.addPage('a5', 'landscape');
+    if (p > 0) pdf.addPage(size, orientation);
     const last = p === m.pages.length - 1;
     const total = m.pages.length;
 
     // Outer box
     pdf.setLineWidth(0.25);
-    pdf.rect(X0, Y0, GEO.boxW, GEO.boxH);
+    pdf.rect(X0, Y0, GEO.boxW, g.boxH);
 
     // --- Header
     const hy = Y0 + GEO.headerH;
@@ -87,7 +89,7 @@ export const buildPharmacyBillPdf = (inv: EnhancedInvoice): jsPDF => {
     // --- Item table: head
     const ty = py + GEO.tableHeadH;
     line(X0, ty, X0 + GEO.boxW, ty);
-    const bodyBottom = ty + GEO.rowsPerPage * GEO.rowH;
+    const bodyBottom = ty + g.rowsPerPage * GEO.rowH;
     // vertical lines for head and body
     for (let i = 1; i < GEO.cols.length; i++) line(X0 + colX[i], py, X0 + colX[i], bodyBottom);
     GEO.cols.forEach((w, i) => {
@@ -113,14 +115,14 @@ export const buildPharmacyBillPdf = (inv: EnhancedInvoice): jsPDF => {
       return;
     }
     const fy = bodyBottom;
-    line(X0 + GEO.footLeftW, fy, X0 + GEO.footLeftW, Y0 + GEO.boxH);
+    line(X0 + GEO.footLeftW, fy, X0 + GEO.footLeftW, Y0 + g.boxH);
     // words
     line(X0, fy + 9, X0 + GEO.footLeftW, fy + 9);
     underline('Amount in Words:', X0 + 2, fy + 2.4, 6.5);
     const wl = (pdf.splitTextToSize(m.words, GEO.footLeftW - 4) as string[]).slice(0, 2);
     wl.forEach((l, i) => text(l, X0 + 2, fy + 5.4 + i * 3, { size: 7.5, bold: true }));
     // GST table
-    line(X0 + GEO.gstTableW, fy + 9, X0 + GEO.gstTableW, Y0 + GEO.boxH);
+    line(X0 + GEO.gstTableW, fy + 9, X0 + GEO.gstTableW, Y0 + g.boxH);
     const gx = X0 + 2, gw = GEO.gstTableW - 4;
     underline('GST%', gx, fy + 11.8, 7, true);
     if (m.interState) underline('IGST', gx + gw, fy + 11.8, 7, true, 'right');
@@ -137,7 +139,7 @@ export const buildPharmacyBillPdf = (inv: EnhancedInvoice): jsPDF => {
     text(m.goodsValue, rx + 20, fy + 12, { size: 7.5, bold: true });
     text(`Total GST Amt:`, rx + 36, fy + 12, { size: 7.5 });
     text(m.totalGst, rx + 56, fy + 12, { size: 7.5, bold: true });
-    text('GOODS ONCE SOLD CANNOT BE TAKEN BACK', rx, Y0 + GEO.boxH - 3, { size: 7, bold: true });
+    text('GOODS ONCE SOLD CANNOT BE TAKEN BACK', rx, Y0 + g.boxH - 3, { size: 7, bold: true });
     // right: bill value, net amount, signature
     const sx = X0 + GEO.footLeftW + 2;
     const sw = GEO.boxW - GEO.footLeftW - 4;
@@ -154,12 +156,12 @@ export const buildPharmacyBillPdf = (inv: EnhancedInvoice): jsPDF => {
     text('Net Amount :', sx, netTop + 4.5, { size: 10 });
     text(m.netAmount, sx + sw, netTop + 4.5, { size: 12, bold: true, align: 'right' });
     text(`For ${m.footerShop}`, sx, netTop + 12.5, { size: 7.5, maxW: sw });
-    text('Authorised Signatory', sx + sw, Y0 + GEO.boxH - 3, { size: 6.5, align: 'right' });
+    text('Authorised Signatory', sx + sw, Y0 + g.boxH - 3, { size: 6.5, align: 'right' });
 
     if (m.cancelled) {
       pdf.setTextColor(220, 38, 38);
       pdf.setFont('helvetica', 'bold'); pdf.setFontSize(46);
-      pdf.text('CANCELLED', X0 + GEO.boxW / 2, Y0 + GEO.boxH / 2, { align: 'center', angle: 20, baseline: 'middle' });
+      pdf.text('CANCELLED', X0 + GEO.boxW / 2, Y0 + g.boxH / 2, { align: 'center', angle: 20, baseline: 'middle' });
       pdf.setTextColor(0);
     }
   });
