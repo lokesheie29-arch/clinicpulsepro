@@ -14,6 +14,7 @@ export interface Medicine {
   category: string;
   minStockAlert?: number; // Custom low stock threshold quantity
   barcode?: string; // Printed barcode / QR on the pack; scanned at the billing counter
+  manufacturer?: string; // Short maker name or code (e.g. CIP, MAC); printed in the MFR column of the pharmacy bill
   schedule?: DrugSchedule; // Drugs & Cosmetics Rules schedule (H / H1 / X need a prescription record)
 }
 
@@ -33,6 +34,7 @@ export interface PrescriptionItem {
   totalPrice: number;
   gstRate: number;
   foodTiming?: 'After Food' | 'Before Food' | 'With Food' | 'Empty Stomach' | string;
+  manufacturer?: string; // copied from the medicine, shown in the MFR column of the bill
 }
 
 export interface PatientDetails {

@@ -115,6 +115,7 @@ export const OpdConsultation = ({ onComplete }: { onComplete: (invoiceId: string
       discountAmount: 0,
       totalPrice: gross,
       gstRate: med.gstRate,
+      manufacturer: med.manufacturer,
       foodTiming: 'After Food'
     }]);
     setSearchQuery('');

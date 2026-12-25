@@ -3,6 +3,8 @@ import { EnhancedInvoice } from '../types/billing';
 import { numberToIndianWords } from './gstEngine';
 import { getWhatsAppStatus, sendBillAutomatically } from './whatsappAuto';
 import { uploadShopFile, openShopFileUrl, invoiceFilePath } from './shopFiles';
+import { isPharmacyBill } from './pharmacyBillLayout';
+import { buildPharmacyBillPdf } from './pharmacyBillPdf';
 
 const inr = (n: number) => `Rs ${n.toFixed(2)}`;
 
@@ -13,6 +15,8 @@ const ZEBRA: [number, number, number] = [241, 245, 249];
 
 /** Styled A4 GST tax invoice (text-based PDF, small file, works offline). */
 export const buildInvoicePdf = (inv: EnhancedInvoice): jsPDF => {
+  // Medicine counter bills use the A5 landscape GST tax bill format.
+  if (isPharmacyBill(inv)) return buildPharmacyBillPdf(inv);
   const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
   const b = inv.businessDetails;
   const W = 210, L = 12, R = W - 12;

@@ -19,7 +19,9 @@ import {
   X
 } from 'lucide-react';
 import jsPDF from 'jspdf';
-import { sharePdfBillOnWhatsApp, openSavedInvoiceCopy } from '../../lib/invoicePdf';
+import { sharePdfBillOnWhatsApp, openSavedInvoiceCopy, downloadInvoicePdf } from '../../lib/invoicePdf';
+import { PharmacyBillSheet } from './PharmacyBillSheet';
+import { isPharmacyBill } from '../../lib/pharmacyBillLayout';
 import html2canvas from 'html2canvas';
 import { useBilling } from '../../context/BillingContext';
 import { EnhancedInvoice, InvoicePaymentRecord } from '../../types/billing';
@@ -39,7 +41,7 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({
   const { recordPayment, cancelInvoice, taxProfile } = useBilling();
   const invoiceRef = useRef<HTMLDivElement>(null);
 
-  const [printLayout, setPrintLayout] = useState<'a4' | 'a5' | 'thermal'>(() => (localStorage.getItem('clinicpulse_print_layout') as any) || 'a4');
+  const [printLayout, setPrintLayout] = useState<'a4' | 'a5' | 'thermal'>(() => (localStorage.getItem('clinicpulse_print_layout') as any) || (isPharmacyBill(invoice) ? 'a5' : 'a4'));
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [showCancelModal, setShowCancelModal] = useState(false);
@@ -50,6 +52,10 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({
   const [payMethod, setPayMethod] = useState<InvoicePaymentRecord['paymentMethod']>('upi');
   const [payRef, setPayRef] = useState('');
   const [isRecordingPayment, setIsRecordingPayment] = useState(false);
+
+  // Medicine bills use the pharmacy GST tax bill (A5 landscape) when A5 is chosen.
+  const isPharmaBill = isPharmacyBill(invoice);
+  const usePharmaSheet = isPharmaBill && printLayout === 'a5';
 
   const isCancelled = invoice.invoiceStatus === 'cancelled';
   const isPaid = invoice.paymentStatus === 'paid';
@@ -65,7 +71,9 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({
     document.body.classList.add('printing-invoice');
     // Tell the printer the paper size chosen here.
     const style = document.createElement('style');
-    style.textContent = printLayout === 'thermal'
+    style.textContent = usePharmaSheet
+      ? '@page { size: A5 landscape; margin: 5mm; }'
+      : printLayout === 'thermal'
       ? '@page { size: 80mm auto; margin: 2mm; }'
       : `@page { size: ${printLayout === 'a5' ? 'A5' : 'A4'} portrait; margin: ${printLayout === 'a5' ? '6mm' : '10mm'}; }`;
     document.head.appendChild(style);
@@ -76,6 +84,7 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({
 
   // Download PDF
   const handleDownloadPdf = async () => {
+    if (usePharmaSheet) { downloadInvoicePdf(invoice); return; }
     if (!invoiceRef.current) return;
     setIsGeneratingPdf(true);
     try {
@@ -213,7 +222,7 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({
                 printLayout === 'a5' ? 'bg-white text-slate-900 shadow-xs font-bold' : 'text-slate-500'
               }`}
             >
-              A5 (half page)
+              {isPharmaBill ? 'A5 Landscape (GST bill)' : 'A5 (half page)'}
             </button>
             <button
               onClick={() => chooseLayout('thermal')}
@@ -311,15 +320,19 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({
           id="invoice-print-area"
           ref={invoiceRef}
           className={`bg-white text-slate-900 border border-slate-200 shadow-sm print:shadow-none print:border-none ${
-            printLayout === 'thermal'
+            usePharmaSheet
+              ? 'overflow-x-auto max-w-full'
+              : printLayout === 'thermal'
               ? 'w-[320px] p-4 text-[11px] leading-tight font-mono'
               : printLayout === 'a5'
                 ? 'w-full max-w-[560px] p-5 text-[10px] rounded-xl space-y-4'
                 : 'w-full max-w-4xl p-8 sm:p-10 text-xs rounded-3xl space-y-6'
           }`}
         >
-          {/* THERMAL 80mm LAYOUT */}
-          {printLayout === 'thermal' ? (
+          {/* PHARMACY GST TAX BILL (A5 landscape) */}
+          {usePharmaSheet ? (
+            <PharmacyBillSheet invoice={invoice} />
+          ) : printLayout === 'thermal' ? (
             <div className="space-y-3">
               <div className="text-center border-b border-dashed border-slate-400 pb-2">
                 <p className="font-extrabold text-xs uppercase">{invoice.businessDetails.businessName}</p>
