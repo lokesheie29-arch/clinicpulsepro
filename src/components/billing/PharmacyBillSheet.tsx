@@ -1,11 +1,10 @@
 import React from 'react';
 import { EnhancedInvoice } from '../../types/billing';
-import { GEO, COLUMN_TITLES, buildPharmacyBillModel, BillRow } from '../../lib/pharmacyBillLayout';
+import { GEO, COLUMN_TITLES, buildPharmacyBillModel, sheetGeo, BillRow, BillSize } from '../../lib/pharmacyBillLayout';
 
 const LINE = '0.25mm solid #000';
 const mm = (n: number) => `${n}mm`;
 
-const footerH = GEO.boxH - GEO.headerH - GEO.partyH - GEO.tableHeadH - GEO.rowsPerPage * GEO.rowH;
 const colX = GEO.cols.reduce<number[]>((acc, w) => [...acc, (acc[acc.length - 1] || 0) + w], []).slice(0, -1);
 const gridCols = GEO.cols.map(mm).join(' ');
 const align = ['center', 'left', 'left', 'right', 'left', 'left', 'left', 'right', 'center', 'right'] as const;
@@ -29,11 +28,13 @@ const Colon = ({ label, value, bold }: { label: string; value: string; bold?: bo
 );
 
 /**
- * The pharmacy GST tax bill on A5 landscape paper. Prints exactly one sheet per 12 items,
+ * The pharmacy GST tax bill: A5 landscape (12 items a sheet) or A4 portrait (44 items a sheet),
  * with the totals on the last sheet.
  */
-export const PharmacyBillSheet: React.FC<{ invoice: EnhancedInvoice }> = ({ invoice }) => {
-  const m = buildPharmacyBillModel(invoice);
+export const PharmacyBillSheet: React.FC<{ invoice: EnhancedInvoice; size?: BillSize }> = ({ invoice, size = 'a5' }) => {
+  const m = buildPharmacyBillModel(invoice, size);
+  const g = sheetGeo(size);
+  const footerH = g.footerH;
   const total = m.pages.length;
 
   return (
@@ -44,7 +45,7 @@ export const PharmacyBillSheet: React.FC<{ invoice: EnhancedInvoice }> = ({ invo
           <div
             key={p}
             style={{
-              position: 'relative', boxSizing: 'border-box', width: mm(GEO.boxW), height: mm(GEO.boxH),
+              position: 'relative', boxSizing: 'border-box', width: mm(GEO.boxW), height: mm(g.boxH),
               border: LINE, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: '#fff',
               breakAfter: last ? 'auto' : 'page', pageBreakAfter: last ? 'auto' : 'always', margin: '0 auto'
             }}
@@ -107,7 +108,7 @@ export const PharmacyBillSheet: React.FC<{ invoice: EnhancedInvoice }> = ({ invo
             </div>
 
             {/* Item rows (fixed height, lines run to the bottom like the printed sheet) */}
-            <div style={{ height: mm(GEO.rowsPerPage * GEO.rowH), position: 'relative', borderBottom: LINE, flexShrink: 0, overflow: 'hidden' }}>
+            <div style={{ height: mm(g.rowsPerPage * GEO.rowH), position: 'relative', borderBottom: LINE, flexShrink: 0, overflow: 'hidden' }}>
               <ColumnLines />
               {rows.map(r => (
                 <div key={r.sl} style={{ height: mm(GEO.rowH), display: 'grid', gridTemplateColumns: gridCols, alignItems: 'center', fontSize: '7.5pt' }}>

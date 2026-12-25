@@ -33,6 +33,22 @@ export const GEO = {
   gstTableW: 60
 };
 
+/** Sheet height and rows per sheet for each paper. A5 landscape is 200 x 138 mm; A4 portrait is 200 x 287 mm (same columns, taller table). */
+export type BillSize = 'a5' | 'a4';
+export const sheetGeo = (size: BillSize) => {
+  const boxH = size === 'a4' ? 287 : GEO.boxH;
+  const rowsPerPage = size === 'a4' ? 44 : GEO.rowsPerPage;
+  const footerH = boxH - GEO.headerH - GEO.partyH - GEO.tableHeadH - rowsPerPage * GEO.rowH;
+  return { boxH, rowsPerPage, footerH };
+};
+
+/** Paper chosen for pharmacy bills on this computer (set on the bill screen). A5 unless A4 was chosen. */
+export const pharmacyBillSize = (): BillSize => {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem('clinicpulse_print_layout') === 'a4' ? 'a4' : 'a5';
+  } catch { return 'a5'; }
+};
+
 export const COLUMN_TITLES = ['SL', 'MFR', 'Items', 'Qty', 'HSN', 'Exp', 'Batch No', 'Rate', 'GST%', 'Amount'] as const;
 
 export interface BillRow {
@@ -103,7 +119,7 @@ export const chunk = <T,>(list: T[], size: number): T[][] => {
   return out.length ? out : [[]];
 };
 
-export const buildPharmacyBillModel = (inv: EnhancedInvoice): PharmacyBillModel => {
+export const buildPharmacyBillModel = (inv: EnhancedInvoice, size: BillSize = 'a5'): PharmacyBillModel => {
   const b = inv.businessDetails;
   const rows: BillRow[] = inv.items.map((it, i) => ({
     sl: i + 1,
@@ -153,7 +169,7 @@ export const buildPharmacyBillModel = (inv: EnhancedInvoice): PharmacyBillModel 
     date: new Date(inv.invoiceDate).toLocaleDateString('en-GB'),
     payMode: payModeOf(inv),
     user: inv.createdBy || '',
-    pages: chunk(rows, GEO.rowsPerPage),
+    pages: chunk(rows, sheetGeo(size).rowsPerPage),
     interState,
     gstSummary,
     goodsValue: money(inv.totalTaxable),

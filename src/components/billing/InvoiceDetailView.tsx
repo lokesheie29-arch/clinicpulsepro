@@ -55,7 +55,7 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({
 
   // Medicine bills use the pharmacy GST tax bill (A5 landscape) when A5 is chosen.
   const isPharmaBill = isPharmacyBill(invoice);
-  const usePharmaSheet = isPharmaBill && printLayout === 'a5';
+  const usePharmaSheet = isPharmaBill && (printLayout === 'a5' || printLayout === 'a4');
 
   const isCancelled = invoice.invoiceStatus === 'cancelled';
   const isPaid = invoice.paymentStatus === 'paid';
@@ -72,7 +72,7 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({
     // Tell the printer the paper size chosen here.
     const style = document.createElement('style');
     style.textContent = usePharmaSheet
-      ? '@page { size: A5 landscape; margin: 5mm; }'
+      ? (printLayout === 'a4' ? '@page { size: A4 portrait; margin: 5mm; }' : '@page { size: A5 landscape; margin: 5mm; }')
       : printLayout === 'thermal'
       ? '@page { size: 80mm auto; margin: 2mm; }'
       : `@page { size: ${printLayout === 'a5' ? 'A5' : 'A4'} portrait; margin: ${printLayout === 'a5' ? '6mm' : '10mm'}; }`;
@@ -214,7 +214,7 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({
                 printLayout === 'a4' ? 'bg-white text-slate-900 shadow-xs font-bold' : 'text-slate-500'
               }`}
             >
-              Standard A4
+              {isPharmaBill ? 'A4 Portrait (GST bill)' : 'Standard A4'}
             </button>
             <button
               onClick={() => chooseLayout('a5')}
@@ -331,7 +331,7 @@ export const InvoiceDetailView: React.FC<InvoiceDetailViewProps> = ({
         >
           {/* PHARMACY GST TAX BILL (A5 landscape) */}
           {usePharmaSheet ? (
-            <PharmacyBillSheet invoice={invoice} />
+            <PharmacyBillSheet invoice={invoice} size={printLayout === 'a4' ? 'a4' : 'a5'} />
           ) : printLayout === 'thermal' ? (
             <div className="space-y-3">
               <div className="text-center border-b border-dashed border-slate-400 pb-2">
